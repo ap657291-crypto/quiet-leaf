@@ -756,6 +756,7 @@ for(const id of Object.keys(surveys))$("start-"+id).onclick=()=>openSurvey(id);
 // This code is included only in the GitHub Pages build.
 const SUPABASE_URL = "https://icxczrppqgjoxkictcga.supabase.co";
 const SUPABASE_KEY = "sb_publishable_xPlC-y5RDybtv7FfY5mbQg_Tbsa2LuH";
+const ACCOUNT_RETURN_URL = "https://ap657291-crypto.github.io/quiet-leaf/";
 const table = "quiet_leaf_items";
 const surveyResults = new Map();
 let client, account = null, revision = 0, loaded = false;
@@ -912,9 +913,9 @@ function setupAccount(){
   try{
    let result;
    if(emailLink){
-    result = await client.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+    result = await client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:ACCOUNT_RETURN_URL}});
    }else if(registering){
-    result = await client.auth.signUp({email,password});
+    result = await client.auth.signUp({email,password,options:{emailRedirectTo:ACCOUNT_RETURN_URL}});
    }else{
     result = await client.auth.signInWithPassword({email,password});
    }
