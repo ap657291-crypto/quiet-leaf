@@ -138,6 +138,7 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
    <div class="account-buttons">
     <button class="primary" type="submit" value="login">Войти</button>
     <button class="link" type="submit" value="signup">Создать аккаунт</button>
+    <button class="link" type="submit" value="magic-link" formnovalidate>Получить ссылку для входа</button>
    </div>
   </fieldset>
  </form>
@@ -869,7 +870,7 @@ async function writeEntry(entry,changes){
 
 function authError(error){
  const messages = {
-  invalid_credentials:"Проверь email и пароль.",
+  invalid_credentials:"Войти с этим паролем не получилось. Можно получить ссылку для входа по почте.",
   email_not_confirmed:"Сначала подтверди email по ссылке из письма.",
   weak_password:"Выбери более надёжный пароль.",
   over_email_send_rate_limit:"Слишком много попыток. Попробуй позже.",
@@ -894,26 +895,34 @@ function setupAccount(){
  form.onsubmit = async event=>{
   event.preventDefault();
   if(authBusy || account)return;
+  const emailField = $("account-address");
+  if(!emailField.reportValidity())return;
+  const email = emailField.value.trim();
+  const password = $("account-password").value;
+  const registering = event.submitter?.value === "signup";
+  const emailLink = event.submitter?.value === "magic-link";
+  if(registering && password.length < 8){
+   accountStatus().textContent = "Для регистрации придумай пароль из 8 или более символов.";
+   return;
+  }
   authBusy = true;
   const fields = form.querySelector("fieldset");
   fields.disabled = true;
-  const email = $("account-address").value.trim();
-  const password = $("account-password").value;
-  const registering = event.submitter?.value === "signup";
-  if(registering && password.length < 8){
-   accountStatus().textContent = "Для регистрации придумай пароль из 8 или более символов.";
-   authBusy = false;
-   fields.disabled = false;
-   return;
-  }
-  accountStatus().textContent = registering ? "Создаём аккаунт…" : "Входим…";
+  accountStatus().textContent = emailLink ? "Отправляем ссылку…" : registering ? "Создаём аккаунт…" : "Входим…";
   try{
-   const {data,error} = registering
-    ? await client.auth.signUp({email,password})
-    : await client.auth.signInWithPassword({email,password});
+   let result;
+   if(emailLink){
+    result = await client.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+   }else if(registering){
+    result = await client.auth.signUp({email,password});
+   }else{
+    result = await client.auth.signInWithPassword({email,password});
+   }
+   const {data,error} = result;
    if(error)throw error;
    $("account-password").value = "";
-   if(!data.session)accountStatus().textContent = "Если регистрация прошла, на почту придёт ссылка для подтверждения. Затем можно войти.";
+   if(emailLink)accountStatus().textContent = "Ссылка для входа отправлена. Проверь почту и папку «Спам».";
+   else if(!data.session)accountStatus().textContent = "Если регистрация прошла, на почту придёт ссылка для подтверждения. Затем можно войти.";
   }catch(error){accountStatus().textContent = authError(error);}
   finally{authBusy = false;fields.disabled = false;}
  };
