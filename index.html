@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Личный дневник настроения с входным опросом и графиком записей."><title>Тихий лист — дневник настроения</title>
+<style>
+:root{--ink:#342925;--olive:#53563e;--moss:#6d705a;--ground:#eee9e4;--paper:#fbf9f4;--line:#d6cfc3;--muted:#655d54;--sky:#dce7ea}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 system-ui,sans-serif}button,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #47707f;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+header{border-bottom:1px solid var(--line);background:#f6f2ec}header>div{max-width:1280px;margin:auto;min-height:77px;padding:12px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:13px;font:30px Georgia,serif}.mark{width:24px;height:31px;background:var(--olive);border-radius:100% 0 100% 0;transform:rotate(-18deg);display:inline-block}nav{display:flex;gap:5px;flex-wrap:wrap}.tab,.link{background:none;border:0;color:var(--olive);padding:11px 15px;border-radius:8px}.tab[aria-current=page]{background:#e2e4d7;font-weight:650}.link{text-decoration:underline;text-underline-offset:4px}
+main{max-width:1280px;margin:0 auto;padding:32px}.layout{display:grid;grid-template-columns: minmax(0, .8fr) minmax(0,1.2fr);min-height:570px;border:1px solid var(--line);background:var(--paper)}.kicker{font-size:14px;letter-spacing:.13em;text-transform:uppercase;font-weight:650}.panel{padding:clamp(24px,4vw,55px)}h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.08}h2{font-size:clamp(33px,4vw,54px);margin:12px 0 16px}h3{font-size:27px;margin:0 0 14px}.muted{color:var(--muted)}.track{height:5px;background:#e6e0d4;margin:13px 0 32px}.track span{display:block;height:100%;background:#697252;transition:width .2s}.answer{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:9px 13px;margin:7px 0}.answer[aria-pressed=true]{background:var(--sky);border-color:#68818a}.answer b{font-weight:550;min-width:24px;color:var(--olive)}.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}.primary{background:var(--olive);color:white;border:1px solid var(--olive);padding:11px 20px;border-radius:6px}.primary:hover:not(:disabled){background:#414631}.result-icon{display:inline-grid;place-items:center;width:92px;height:92px;border-radius:50%;background:#e6e8d8;color:var(--olive);font-size:52px;margin:12px 0}.workspace{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px}.sidebar,.surface{border:1px solid var(--line);background:var(--paper);padding:24px}.sidebar{align-self:start}.sidebar .result-icon{width:52px;height:52px;font-size:30px;margin:0 0 12px}.surface h2{margin-top:0}.inbox{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:3px 4px 12px}.bubble{max-width:90%;padding:13px 16px;border-radius:14px;background:#e7e9dd;align-self:start;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:end;background:var(--sky)}.bubble time{display:block;font-size:.81rem;margin-bottom:4px;color:#4c5d5c}.composer{border-top:1px solid var(--line);margin-top:12px;padding-top:16px}textarea,select{width:100%;background:white;color:var(--ink);border:1px solid #a9a092;border-radius:7px;padding:10px}textarea{min-height:100px;resize:vertical}.compose-row{display:flex;align-items:end;gap:12px;margin-top:8px}.compose-row label{flex:1}.compose-row select{display:block;margin-top:4px}.hint{font-size:.875rem;color:var(--muted);margin:10px 0 0}#status{min-height:1.5em;margin:8px 0 0}canvas{width:100%;height:280px;display:block}.points{display:flex;gap:8px;flex-wrap:wrap;padding:0;list-style:none}.points li{border:1px solid var(--line);background:#eef1e8;padding:5px 8px;border-radius:5px;font-size:.9rem}.empty{padding:22px;background:#eeeee3}.chart-head{display:flex;align-items:start;justify-content:space-between;gap:10px;flex-wrap:wrap}.chart-head select{width:auto}footer{max-width:1280px;margin:auto;padding:0 32px 28px;color:var(--muted);font-size:.875rem}
+@media(max-width:780px){main{padding:15px}.layout,.workspace{grid-template-columns:1fr}header>div,footer{padding-left:16px;padding-right:16px}.sidebar{display:none}.surface{padding:18px}}
+@media(max-width:410px){.compose-row{align-items:stretch;flex-direction:column}.brand{font-size:25px}.panel{padding:19px}.bubble{max-width:96%}}
+.calendar-head,.calendar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}.calendar-head h3{margin:0 auto 0 0}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}.calendar-day{min-height:53px;padding:4px 1px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:#faf7ef}.calendar-day[aria-pressed=true]{background:var(--sky);border-color:#68818a}.calendar-day span{display:block;font-size:.95rem;line-height:1}.calendar-actions button{background:#e7e9dd;border:1px solid #a9a092;border-radius:8px;padding:6px 12px;font-size:23px}.calendar-actions button[aria-pressed=true]{background:var(--sky);border-color:#47707f}.calendar-caption{margin-top:20px}
+.test-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.result-breakdown{margin:24px 0}.result-breakdown h3{font-size:23px;margin:18px 0 5px}.result-breakdown p{margin:0}.result-breakdown ul{padding-left:22px}.result-breakdown li{margin:0 0 10px}
+/* Shared palette and rounded surfaces across all four sections. */
+:root {
+  --ink:#233533;
+  --muted:#4b5e5c;
+  --olive:#405c50;
+  --sage:#92a38f;
+  --sage-soft:#e2ebe0;
+  --sky:#d6e3ea;
+  --ground:#e5edf1;
+  --paper:#f8fbfa;
+  --line:#c7d6d6;
+  --shadow:0 12px 32px rgb(34 62 68 / 8%);
+}
+body {
+  min-height:100vh;
+  background:linear-gradient(135deg,#d9e5ed 0%,var(--ground) 46%,#dce7dc 100%);
+  font-family:system-ui,sans-serif;
+}
+header {background:transparent;border:0;padding:16px 32px 0}
+header>div {
+  min-height:72px;
+  padding:10px 20px;
+  border:1px solid var(--line);
+  border-radius:36px;
+  background:var(--paper);
+  box-shadow:var(--shadow);
+}
+.brand {color:var(--olive)}
+nav {background:#e8eff2;border-radius:999px;padding:4px;gap:3px}
+.tab,.link,.primary {border-radius:999px;min-height:44px}
+.tab:hover,.link:hover {background:#e5eeea}
+.tab[aria-current=page] {background:#cbdacb;color:#243b31}
+.primary:hover:not(:disabled) {background:#314b40}
+main {max-width:1344px}
+.workspace {align-items:start}
+.sidebar,.surface,.layout {
+  border-radius:32px;
+  box-shadow:var(--shadow);
+}
+.surface {padding:clamp(20px,3vw,36px);min-width:0}
+.sidebar {background:var(--sage-soft)}
+.layout {overflow:hidden}
+
+.result-icon {background:#cfdece}
+.track {border-radius:999px;overflow:hidden;background:var(--sky)}
+.track span {background:#5f7966}
+.answer,.calendar-day {border-radius:17px;background:#f1f6f5}
+.answer:hover,.calendar-day:hover:not(:disabled) {background:var(--sage-soft)}
+.calendar-day:disabled {opacity:.45}
+.calendar-actions button {border-radius:16px;background:var(--sage-soft);border-color:#a6b8a7;min-height:44px}
+.bubble {background:var(--sage-soft);border-radius:24px 24px 24px 8px;padding:14px 18px}
+.bubble.user {border-radius:24px 24px 8px 24px}
+.bubble time {color:var(--muted)}
+.composer {padding:16px;border:1px solid var(--line);border-radius:24px;background:#edf3f5}
+textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px}
+.chart-head select,.compose-row select {border-radius:999px;padding-inline:14px}
+.points li {border-radius:999px;background:var(--sage-soft)}
+.empty {border-radius:20px;background:#e8f0f3}
+#tests article {padding:22px;border-radius:24px;background:var(--sage-soft)}
+#tests article:nth-of-type(2) {background:#e8f0f3}
+#tests article+article {margin-top:16px}
+@media(max-width:780px){
+  header {padding:12px 15px 0}
+  header>div {border-radius:26px;padding:12px 16px}
+  nav {border-radius:22px;max-width:100%}
+  .tab {padding-inline:12px}
+  .sidebar,.surface,.layout,
+}
+@media(max-width:410px){
+  .tab {padding-inline:9px}
+  .composer {padding:12px}
+  .calendar-grid {gap:3px}
+  .calendar-actions button {padding-inline:8px}
+  #tests article {padding:16px}
+}
+.survey-statement {font-size:clamp(20px,3vw,26px);font-weight:550;margin:20px 0}
+.survey-scale {padding:14px 0;border-bottom:1px solid var(--line)}
+.survey-scale span {float:right;margin-left:12px}
+.survey-scale p {margin:5px 0 0}
+#survey-panel progress,#survey-panel meter {width:100%;height:12px;accent-color:var(--olive)}
+#survey-panel meter {display:block;margin-top:8px}
+#survey-close {margin-top:16px}
+.day-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.875rem}
+.day-divider::before,.day-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.history-day{border:1px solid var(--line);border-radius:24px;padding:14px 18px;margin:12px 0;background:#edf3f5}
+.history-day summary{cursor:pointer;color:var(--ink);font-weight:650}
+.history-day summary:focus-visible{outline:2px solid #47707f;outline-offset:4px;border-radius:4px}
+.history-mood{display:inline-block;margin-left:10px;font-weight:400;color:var(--muted)}
+.history-entry{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border-radius:16px;padding:12px 15px;margin:10px 0 0}
+.history-meta{color:var(--muted);font-size:.875rem;margin:10px 0 0}
+.points button{border:0;background:transparent;color:inherit;padding:5px 8px;border-radius:999px}
+.points li:has(button){padding:0}
+.points button:hover{background:#cbdacb}
+.mood-overview{padding:14px 18px;border-radius:20px;background:var(--sage-soft);margin:14px 0}
+.mood-overview p{margin:0 0 7px}.mood-overview p:last-child{margin:0}
+#print-summary{display:none}
+.privacy-note{border:1px solid var(--line);border-radius:20px;background:var(--paper);padding:12px 16px}
+.privacy-note summary{cursor:pointer;color:var(--olive);font-weight:650}
+.privacy-note p{margin:8px 0 0;max-width:76ch}
+@media print{
+ body.printing-mood{background:white;color:black}
+ body.printing-mood> :not(#print-summary){display:none!important}
+ body.printing-mood #print-summary{display:block;color:black}
+ #print-summary table{width:100%;border-collapse:collapse}
+ #print-summary th,#print-summary td{border-bottom:1px solid #bbb;padding:6px;text-align:left}
+ #print-summary tr{break-inside:avoid}
+}
+
+.account-panel{max-width:510px;margin:12px auto;padding:clamp(20px,5vw,42px)}
+.account-panel fieldset{margin:0;padding:0;border:0;min-width:0}
+.account-panel label{display:block;margin:12px 0}
+.account-panel input{display:block;width:100%;margin-top:5px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;font:inherit;color:var(--ink);background:var(--paper)}
+.account-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.account-panel h1{margin-top:0;font-size:clamp(32px,6vw,48px)}
+#account-email{overflow-wrap:anywhere}
+</style></head>
+<body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="link" type="button" id="workspace-signout">Выйти</button></nav></div></header>
+<main>
+<section class="surface account-panel" id="account-panel" aria-labelledby="account-title">
+ <h1 id="account-title">Твой дневник</h1>
+ <p>Войди или создай аккаунт, чтобы открыть свой дневник на любом устройстве.</p>
+ <form id="account-form">
+  <fieldset disabled>
+   <label>Электронная почта<input id="account-address" type="email" autocomplete="email" required></label>
+   <label>Пароль<input id="account-password" type="password" autocomplete="current-password" required></label>
+   <div class="account-buttons">
+    <button class="primary" type="submit" value="login">Войти</button>
+    <button class="link" type="submit" value="signup">Создать аккаунт</button>
+   </div>
+  </fieldset>
+ </form>
+ <p id="account-email"></p>
+ <p id="account-status" role="status">Подключаем вход…</p>
+ <button class="primary" type="button" id="account-retry" hidden>Повторить загрузку</button>
+ <button class="link" type="button" id="account-signout" hidden>Выйти</button>
+</section>
+<p id="account-action-status" role="status"></p>
+<div id="workspace" class="workspace" hidden>
+<aside class="sidebar"><div class="result-icon" aria-hidden="true">✳</div><h3>Твой дневник</h3><p class="muted">Здесь можно сохранить то, чем хочется поделиться.</p></aside>
+<section class="surface" id="chat"><h2>Дневник</h2><div class="inbox" id="messages" role="log" aria-label="Диалог дневника"></div>
+<form class="composer" id="composer"><label for="note">Новая запись</label><textarea id="note" required maxlength="10000" placeholder="Что произошло и как ты себя чувствовала?"></textarea><div class="compose-row"><label for="rating">Твоя оценка настроения<select id="rating"><option value="">Оценить по тексту</option><option value="1">1 · Очень тяжело</option><option value="2">2 · Тяжело</option><option value="3">3 · Ровно</option><option value="4">4 · Хорошо</option><option value="5">5 · Отлично</option></select></label><button class="primary" type="submit">Отправить</button></div><p id="status" role="status"></p></form></section>
+<section class="surface" id="chart" hidden><div class="chart-head"><h2>График настроения</h2><label>Период <select id="period"><option value="30">30 дней</option><option value="7">7 дней</option><option value="all">Всё время</option></select></label></div><p class="muted">Средняя оценка за день по шкале от 1 до 5. Отметка в календаре задаёт оценку дня. В остальные дни график использует оценки из записей.</p><div id="chart-status" role="status"></div><p id="chart-empty" class="empty" hidden>Здесь появится график после первой записи с оценкой.</p><canvas id="canvas" role="img" aria-label="График настроения по дням"></canvas><ul id="chart-points" class="points" aria-label="Открыть записи за день"></ul><div id="mood-overview" class="mood-overview" hidden></div><button id="print-mood" class="primary" type="button" hidden>Распечатать сводку</button></section>
+<section class="surface" id="calendar" hidden><h2>Календарь настроения</h2><div class="calendar-head"><h3 id="calendar-month"></h3><button class="tab" id="calendar-prev" aria-label="Предыдущий месяц">‹</button><button class="tab" id="calendar-next" aria-label="Следующий месяц">›</button></div><div class="calendar-grid" id="calendar-days"></div><p class="calendar-caption" id="calendar-caption"></p><div class="calendar-actions" id="calendar-actions"></div><p class="hint" id="calendar-status" role="status"></p></section>
+<section class="surface" id="history" hidden><div class="history-head"><h2>История записей</h2><button class="primary" id="history-new" type="button">Новая запись</button></div><div id="history-days"></div></section>
+<section class="surface" id="tests" hidden>
+ <h2>Психологические опросники</h2>
+ <div id="survey-cards">
+ <article>
+  <h3>Темперамент · STQ‑77Ru</h3>
+  <p>77 утверждений об активности, темпе действий и эмоциональных реакциях.</p>
+  <div class="test-actions"><button class="primary" id="start-stq">Начать опрос</button><button class="link" id="review-stq" hidden>Открыть результат</button></div>
+  <p class="hint">Опросник структуры темперамента И. Трофимовой на основе модели В. Русалова. Русскую версию проверили А. Галлямова и Д. Григорьев (2025). © Psychological Services 4018, 2007. Для личного и исследовательского использования.</p>
+ </article>
+ <article>
+  <h3>Черты личности · TIPI‑RU</h3>
+  <p>10 утверждений для оценки пяти черт личности.</p>
+  <div class="test-actions"><button class="primary" id="start-tipi">Начать опрос</button><button class="link" id="review-tipi" hidden>Открыть результат</button></div>
+  <p class="hint">Опросник С. Гослинга, П. Рентфру и У. Свонна. Русская адаптация А. Сергеевой, Б. Кириллова и А. Джумагуловой (2016). © авторы русской адаптации, CC BY‑NC 4.0. Формулировки сохранены, добавлен экран подсчёта.</p>
+ </article>
+ </div>
+ <div id="survey-panel" hidden></div>
+</section>
+</div></main>
+<footer>
+ <details class="privacy-note">
+  <summary>Приватность дневника</summary>
+  <p>Для входа нужен аккаунт. Email, записи, отметки настроения и ответы на опросы хранятся в Supabase, чтобы дневник открывался на разных устройствах.</p>
+  <p>При первом анализе браузер скачивает файлы модели из интернета. Текст записи обрабатывается на устройстве. Текущая версия использует готовую модель без дообучения на записях.</p>
+  <p>Распечатанная сводка содержит даты, оценки и их источники. Тексты записей и ответы на опросы остаются в дневнике.</p>
+  <p>На общем устройстве выходи из аккаунта после работы с дневником. Записи из локальной версии остаются в том браузере, где были сделаны.</p>
+ </details>
+</footer><section id="print-summary" aria-label="Сводка настроения для печати"></section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let entries=[];
+let active="chat",pipelinePromise;
+const day=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+const fmt=date=>new Date(date+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
+const fullDate=date=>new Date(date+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+let calendarRatings={};
+let selectedDate=day();
+const moods=[["😞","Очень тяжело"],["🙁","Тяжело"],["😐","Ровно"],["🙂","Хорошо"],["😄","Отлично"]];
+function calendarMonth(delta){
+ const current=new Date(selectedDate+"T12:00:00");
+ const next=new Date(Date.UTC(current.getFullYear(),current.getMonth()+delta,1)).toISOString().slice(0,10);
+ if(next.slice(0,7)<=day().slice(0,7)){
+  selectedDate=next.slice(0,7)===day().slice(0,7)?day():next;
+  renderCalendar();
+ }
+}
+function renderCalendar(){
+ const grid=$("calendar-days"),actions=$("calendar-actions"),today=day();
+ const [year,month]=selectedDate.split("-").map(Number);
+ const first=new Date(Date.UTC(year,month-1,1));
+ const count=new Date(Date.UTC(year,month,0)).getUTCDate();
+ $("calendar-month").textContent=first.toLocaleDateString("ru-RU",{month:"long",year:"numeric",timeZone:"UTC"});
+ $("calendar-next").disabled=selectedDate.slice(0,7)===today.slice(0,7);
+ grid.replaceChildren();
+ for(const label of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]){
+  const item=document.createElement("span");item.textContent=label;grid.append(item);
+ }
+ for(let i=0;i<(first.getUTCDay()+6)%7;i++)grid.append(document.createElement("span"));
+ for(let i=1;i<=count;i++){
+  const date=new Date(Date.UTC(year,month-1,i)).toISOString().slice(0,10);
+  const button=document.createElement("button"),mood=moods[calendarRatings[date]-1],icon=document.createElement("span");
+  button.type="button";button.className="calendar-day";button.textContent=i;button.disabled=date>today;
+  button.setAttribute("aria-label",fmt(date)+(mood?", "+mood[1]:""));
+  button.setAttribute("aria-pressed",String(date===selectedDate));
+  icon.textContent=mood?.[0]??" ";icon.setAttribute("aria-hidden","true");button.append(icon);
+  button.onclick=()=>{selectedDate=date;renderCalendar();grid.querySelector('[aria-pressed="true"]')?.focus();};grid.append(button);
+ }
+ $("calendar-caption").textContent="Настроение за "+fmt(selectedDate);
+ actions.replaceChildren();
+ moods.forEach(([icon,name],i)=>{
+  const button=document.createElement("button"),score=i+1;
+  button.type="button";button.textContent=icon;button.title=name;button.setAttribute("aria-label",name);
+  button.setAttribute("aria-pressed",String(calendarRatings[selectedDate]===score));
+  button.onclick=async()=>{
+   if(calendarBusy || !loaded)return;
+   calendarBusy=true;
+   const current=revision,date=selectedDate;
+   const next=calendarRatings[date]===score?undefined:score;
+   const saved=await saveItem("calendar",date,next);
+   if(current!==revision)return;
+   calendarBusy=false;
+   if(!saved){$("calendar-status").textContent="Не удалось сохранить отметку. Попробуй ещё раз.";return;}
+   if(next===undefined)delete calendarRatings[date];else calendarRatings[date]=next;
+   if(active==="chart")renderChart();
+   if(active==="calendar"&&date===selectedDate){
+    renderCalendar();actions.children[i].focus();
+    $("calendar-status").textContent=next?"Отметка сохранена.":"Отметка снята.";
+   }
+  };actions.append(button);
+ });
+ $("calendar-status").textContent="";
+}
+function show(view,date){
+ if(!loaded)return;
+ active=view;$("workspace").hidden=false;$("nav").hidden=false;
+ for(const id of ["chat","history","calendar","chart","tests"])$(id).hidden=id!==view;
+ for(const b of document.querySelectorAll(".tab"))b.setAttribute("aria-current",b.dataset.view===view?"page":"false");
+ if(view==="chat")renderChat();
+ if(view==="history")renderHistory(date);
+ if(view==="calendar")renderCalendar();
+ if(view==="chart")renderChart();
+ if(view==="tests"&&surveysPanel.hidden)updateSurveyCards();
+}
+function renderHistory(selectedDay){
+ const list=$("history-days");
+ list.replaceChildren();
+ const byDate=new Map(Object.keys(calendarRatings).map(date=>[date,[]]));
+ for(const entry of entries){
+  if(!byDate.has(entry.date))byDate.set(entry.date,[]);
+  byDate.get(entry.date).push(entry);
+ }
+ if(!byDate.size){list.textContent="Здесь появятся записи и отметки из календаря.";return;}
+ const dates=[...byDate.keys()].sort().reverse();
+ for(const [index,date] of dates.entries()){
+  const card=document.createElement("details");
+  card.className="history-day";card.open=selectedDay?date===selectedDay:index===0;
+  const title=document.createElement("summary"),stamp=document.createElement("time");
+  stamp.dateTime=date;stamp.textContent=fullDate(date);title.append(stamp);
+  const mood=moods[calendarRatings[date]-1];
+  if(mood){
+   const badge=document.createElement("span");
+   badge.className="history-mood";badge.textContent=mood.join(" ");title.append(badge);
+  }
+  card.append(title);
+  const notes=byDate.get(date);
+  if(!notes.length){
+   const empty=document.createElement("p");empty.className="history-meta";
+   empty.textContent="В этот день есть отметка настроения.";card.append(empty);
+  }
+  for(const entry of notes){
+   const note=document.createElement("p");
+   note.className="history-entry";note.textContent=entry.text;
+   card.append(note);
+  }
+  list.append(card);
+  if(date===selectedDay){title.focus();card.scrollIntoView({block:"nearest"});}
+ }
+}
+$("history-new").onclick=()=>{show("chat");$("note").focus();};
+function message(text,kind){
+ const div=document.createElement("div");div.className="bubble "+kind;
+ div.append(document.createTextNode(text));$("messages").append(div);
+ return div;
+}
+const pending=new Set();
+function chatReply(entry){
+ const text=entry.text.toLowerCase().replaceAll("ё","е").trim();
+ if(/(?:не хочу (?:больше |дальше )?(?:писать|говорить|обсуждать|рассказывать)|(?:все|хватит) на сегодня|на сегодня все|на этом все|^(?:спасибо|пока)[.! ]*$)/.test(text)){
+  return {reply:"Хорошо, остановимся здесь."};
+ }
+ const onlyListen=/(?:без (?:советов|вопросов)|не (?:надо |нужно )?(?:задавай(?:ть)? вопрос|давай(?:ть)? совет)|не спрашивай|просто (?:хочу |хотел[аи]? )?(?:выговориться|поделиться|записать)|просто послушай)/.test(text);
+ const response=reflectOnEntry(text);
+ return onlyListen?{reply:response.reply}:response;
+}
+function reflectOnEntry(text){
+ const conflict=/(?:поссор|поругал|обидел|конфликт)/.test(text);
+ const late=/опоздал/.test(text), grade=/двойк/.test(text), cold=/замерз/.test(text);
+ const difficult=/(?:плохой день|тяжелый день|ужасный день|все пошло не так|все навалилось)/.test(text);
+ const events=[conflict,late,grade,cold].filter(Boolean).length;
+ if(events>=2||difficult){
+  const details=[];
+  if(conflict)details.push(/(?:мамой|мам[аыуе])/.test(text)?"ссора с мамой":"ссора");
+  if(late)details.push(/на пар/.test(text)?"опоздание на пары":"опоздание");
+  if(grade)details.push("двойка");
+  if(cold)details.push("холод");
+  const context=new Intl.ListFormat("ru",{style:"long",type:"conjunction"}).format(details);
+  const reply=context?context[0].toUpperCase()+context.slice(1)+". Похоже, всё это разом сделало день особенно тяжёлым.":"Похоже, сегодня многое пошло не так. Спасибо, что рассказала, каким для тебя был этот день.";
+  return {reply,question:events>=2?"Что из случившегося сейчас сильнее всего отзывается?":"Какой момент этого дня сильнее всего запомнился?",ask:true};
+ }
+ if (/(?:получ[аи]?л[аи]?|поставил[аи]?|выставил[аи]?)\s+(?:(?:мне|целую)\s+)?(?:пять|пят[её]рк[ауи]|5)(?![а-я0-9])/.test(text)) {
+  const reply=/англ/.test(text)?"Пятёрка по английскому, здорово!":"Пятёрка, здорово!";
+  return {reply,question:"Что у тебя сегодня особенно хорошо получилось?"};
+ }
+ if (/(?:устал|вымотал|не высп|нет сил)/.test(text))return {reply:"По твоим словам, сегодня сил почти не осталось. Спасибо, что написала об этом.",question:"В какой момент особенно почувствовалась усталость?"};
+ if (conflict)return {reply:/мамой/.test(text)?"Ссора с мамой, похоже, осталась у тебя в мыслях. Спасибо, что рассказала о ней.":"Похоже, этот конфликт тебя задел. Спасибо, что рассказала.",question:"Что в этом разговоре тебе больше всего запомнилось?",ask:true};
+ if (/(?:тревож|боюсь|страшно|нервнича|волнуюсь)/.test(text))return {reply:"Похоже, это всё ещё тебя волнует. Спасибо, что поделилась тем, что сейчас происходит.",question:"Какая мысль сейчас чаще всего возвращается?",ask:true};
+ if (/(?:расстро|груст|плакал|тоскливо)/.test(text))return {reply:"Похоже, тебе сейчас тяжело. Спасибо, что поделилась этим здесь.",question:"Что сегодня особенно тебя расстроило?",ask:true};
+ if (/(?:обрадова|радую|горжусь|счастлив|ура|получилось|справил)/.test(text))return {reply:"Здорово, что у тебя был такой момент!",question:"Что из него особенно хочется запомнить?"};
+ return {reply:"Спасибо, что поделилась кусочком своего дня.",question:"Что из этого тебе хочется запомнить?"};
+}
+function renderChat(){
+ const log=$("messages");log.replaceChildren();
+ let lastQuestionIndex=-Infinity,lastQuestionDate=null,displayedDate=null;
+ if(!entries.length)message("Привет! Здесь можно записать, как прошёл твой день.","assistant");
+ for(const [index,e] of entries.entries()){
+  if(e.date!==displayedDate){
+   const divider=document.createElement("div"),stamp=document.createElement("time");
+   divider.className="day-divider";
+   stamp.dateTime=e.date;stamp.textContent=fullDate(e.date);
+   divider.append(stamp);log.append(divider);displayedDate=e.date;
+  }
+  message(e.text,"user");
+  const response=chatReply(e);
+  message(response.reply,"assistant");
+  const wantsQuestion=/(?:^|[\s,.])(?:задай (?:мне )?вопрос|спроси меня)(?:$|[\s,.!?])/i.test(e.text);
+  const automatic=response.ask&&(lastQuestionDate!==e.date||index-lastQuestionIndex>2);
+  const question=response.question&&(e.followUp||(automatic||wantsQuestion?response.question:null));
+  if(question){
+   message(question,"assistant");
+   lastQuestionIndex=index;lastQuestionDate=e.date;
+  }
+  else if(response.question&&index===entries.length-1){
+   const more=document.createElement("button");
+   more.type="button";more.className="link";more.textContent="Поговорить об этом";
+   more.onclick=async()=>{
+    const current=revision;
+    more.disabled=true;
+    const saved=await writeEntry(e,{followUp:response.question});
+    if(current!==revision)return;
+    if(!saved)$("status").textContent="Не удалось сохранить вопрос.";
+    if(active==="chat"){renderChat();$("note").focus();}
+   };
+   log.append(more);
+  }
+ }
+ log.scrollTop=log.scrollHeight;
+}
+const emotionMap={
+ joy:["радость",4],happiness:["радость",4],enthusiasm:["воодушевление",5],sadness:["грусть",2],anger:["злость",2],fear:["страх",2],disgust:["отвращение",2],guilt:["вина",2],shame:["стыд",2],surprise:["удивление",3],neutral:["нейтральный тон",3],no_emotion:["нейтральный тон",3]
+};
+async function classify(text){
+ if(!pipelinePromise){
+  const loading=import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1").then(({env,pipeline})=>{
+   env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
+   const model="ttempaa/rubert-tiny2-russian-emotion-detection-ONNX"; return pipeline("text-classification",model,{device:"wasm",dtype:"q8"}).catch(()=>pipeline("text-classification",model,{device:"wasm",dtype:"fp32"}));
+  });
+  pipelinePromise=loading;
+  loading.catch(()=>{if(pipelinePromise===loading)pipelinePromise=undefined;});
+ }
+ const run=await pipelinePromise;
+ const [result]=await run(text,{top_k:1,truncation:true});
+ const match=emotionMap[result.label.toLowerCase().replaceAll(" ","_")];
+ if(!match)throw Error("Неизвестная метка модели");
+ return match;
+}
+async function analyzeEntry(entry){
+ if(!loaded || pending.has(entry))return;
+ const current=revision;
+ pending.add(entry);
+ if(active==="chart")renderChart();
+ let timer,changes;
+ try{
+  const analysis=classify(entry.text);
+  const loading=pipelinePromise;
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
+   if(pipelinePromise===loading)pipelinePromise=undefined;
+   reject(Error("Время ожидания истекло"));
+  },20000);});
+  const [,score]=await Promise.race([analysis,deadline]);
+  changes={modelMood:score,analysisFailed:false};
+ }catch{
+  changes={analysisFailed:true};
+ }finally{
+  clearTimeout(timer);
+  pending.delete(entry);
+  if(current===revision){
+   const saved=await writeEntry(entry,changes);
+   if(current===revision){
+    if(!saved)$("status").textContent="Не удалось сохранить результат анализа.";
+    if(active==="chart")renderChart();
+   }
+  }
+ }
+}
+$("note").addEventListener("keydown",event=>{
+ if(event.key!=="Enter"||event.shiftKey||event.isComposing)return;
+ event.preventDefault();
+ if(!event.repeat&&event.currentTarget.value.trim())$("composer").requestSubmit();
+});
+$("composer").onsubmit=async event=>{
+ event.preventDefault();
+ const note=$("note"),status=$("status");
+ if(!loaded || composerBusy)return;
+ const value=note.value.trim();if(!value){note.focus();return;}
+ const authorRating=Number($("rating").value)||null;
+ const id=globalThis.crypto?.randomUUID?.()??Date.now()+"-"+Math.random().toString(36).slice(2);
+ const entry={id,date:day(),text:value,mood:authorRating,modelMood:null,reply:""};
+ const current=revision;
+ composerBusy=true;
+ const send=$("composer").querySelector('[type="submit"]');
+ send.disabled=true;
+ const saved=await writeEntry(entry);
+ if(current!==revision)return;
+ composerBusy=false;send.disabled=false;
+ if(!saved){status.textContent="Не удалось сохранить запись. Текст остался в поле.";return;}
+ if(note.value.trim()===value){note.value="";$("rating").value="";}
+ status.textContent="Запись сохранена.";
+ if(active==="chat")renderChat();
+ if(active==="history")renderHistory();
+ await analyzeEntry(entry);
+};
+function chartData(range){
+ const groups=new Map(), limit=Date.parse(day())-(Number(range)-1)*86400000;
+ for(const e of entries){
+  const manual=Number(e.mood),score=manual||Number(e.modelMood);
+  if(score<1||score>5||!score||!e.date||(range!=="all"&&Date.parse(e.date)<limit))continue;
+  const group=groups.get(e.date)??{scores:[],manual:0};
+  group.scores.push(score);group.manual+=Number(Boolean(manual));groups.set(e.date,group);
+ }
+ for(const [date,score] of Object.entries(calendarRatings)){
+  if(range==="all"||Date.parse(date)>=limit)groups.set(date,{scores:[score],manual:1,calendar:true});
+ }
+ return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([date,{scores,manual,calendar}])=>({
+  date,value:scores.reduce((a,b)=>a+b,0)/scores.length,
+  source:calendar?"Отметка в календаре":manual===scores.length?"Самооценка":manual?"Самооценка и анализ текста":"Оценка по тексту"
+ }));
+}
+const scoreLabel=value=>value.toLocaleString("ru-RU",{maximumFractionDigits:1})+"/5";
+function moodOverview(data){
+ if(!data.length)return [];
+ const low=Math.min(...data.map(point=>point.value));
+ const high=Math.max(...data.map(point=>point.value));
+ return [
+  "Дней с оценкой: "+data.length+". Средняя дневная оценка: "+scoreLabel(data.reduce((sum,p)=>sum+p.value,0)/data.length)+".",
+  low!==high?"Диапазон дневных оценок: "+scoreLabel(low)+" — "+scoreLabel(high)+".":""
+ ].filter(Boolean);
+}
+function printMoodSummary(data){
+ const page=$("print-summary");
+ const period=$("period");
+ const rows=data.map(point=>"<tr><td>"+fullDate(point.date)+"</td><td>"+scoreLabel(point.value)+"</td><td>"+point.source+"</td></tr>").join("");
+ page.innerHTML="<h1>Сводка настроения</h1><p>"+period.selectedOptions[0].textContent+" · "+fullDate(data[0].date)+" — "+fullDate(data.at(-1).date)+"</p>"+
+  moodOverview(data).map(line=>"<p>"+line+"</p>").join("")+
+  "<table><thead><tr><th>Дата</th><th>Оценка</th><th>Источник</th></tr></thead><tbody>"+rows+"</tbody></table>";
+ document.body.classList.add("printing-mood");
+ try{window.print();}finally{document.body.classList.remove("printing-mood");page.replaceChildren();}
+}
+function renderChart(){
+ const data=chartData($("period").value),canvas=$("canvas"),summary=$("chart-points");
+ $("chart-empty").hidden=Boolean(data.length);canvas.hidden=!data.length;summary.replaceChildren();
+ const overview=$("mood-overview"),printButton=$("print-mood");
+ overview.hidden=printButton.hidden=!data.length;overview.replaceChildren();
+ for(const line of moodOverview(data)){
+  const p=document.createElement("p");p.textContent=line;overview.append(p);
+ }
+ printButton.onclick=data.length?()=>printMoodSummary(data):null;
+ const chartStatus=$("chart-status");
+ chartStatus.replaceChildren();
+ if(pending.size)chartStatus.textContent="Оценка новых записей появится после анализа текста.";
+ const failed=entries.filter(entry=>!entry.mood&&!entry.modelMood&&!pending.has(entry));
+ if(failed.length&&!pending.size){
+  const retry=document.createElement("button");
+  retry.type="button";retry.className="link";retry.textContent="Обновить оценки по записям";
+  retry.onclick=async()=>{const current=revision;for(const entry of failed){if(current!==revision)break;await analyzeEntry(entry);}};
+  chartStatus.append(retry);
+ }
+ if(!data.length)return;
+ const w=canvas.clientWidth,h=280,ratio=window.devicePixelRatio||1;
+ canvas.width=w*ratio;canvas.height=h*ratio;
+ const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.font="13px system-ui";
+ const y=score=>h-42-(score-1)*((h-62)/4);
+ const first=Date.parse(data[0].date), last=Date.parse(data.at(-1).date);
+ const x=date=>last===first?w/2:37+(Date.parse(date)-first)/(last-first)*(w-57);
+ for(let i=1;i<=5;i++){ctx.strokeStyle="#c7d6d6";ctx.beginPath();ctx.moveTo(32,y(i));ctx.lineTo(w-15,y(i));ctx.stroke();ctx.fillStyle="#4b5e5c";ctx.fillText(String(i),9,y(i)+4);}
+ ctx.lineWidth=3;ctx.lineJoin="round";ctx.lineCap="round";ctx.strokeStyle="#567666";ctx.beginPath();data.forEach((p,i)=>{if(i)ctx.lineTo(x(p.date),y(p.value));else ctx.moveTo(x(p.date),y(p.value));});ctx.stroke();
+ const labelStep=Math.max(1,Math.ceil(data.length/Math.max(1,Math.floor(w/95))));
+ const visibleLabels=new Set(data.filter((_,i)=>i%labelStep===0).map(p=>p.date));
+ let previousLabelX=-Infinity;
+ for(const p of data){
+  ctx.fillStyle="#405c50";ctx.beginPath();ctx.arc(x(p.date),y(p.value),4,0,Math.PI*2);ctx.fill();
+  if(visibleLabels.has(p.date)&&x(p.date)-previousLabelX>=65){
+   const label=fmt(p.date);ctx.fillText(label,Math.max(20,Math.min(w-ctx.measureText(label).width-4,x(p.date)-20)),h-14);previousLabelX=x(p.date);
+  }
+  const li=document.createElement("li"),button=document.createElement("button");
+  button.type="button";button.textContent=fmt(p.date)+" · "+scoreLabel(p.value);
+  button.setAttribute("aria-label","Открыть записи за "+fullDate(p.date)+". "+scoreLabel(p.value)+". "+p.source+".");
+  button.onclick=()=>show("history",p.date);
+  li.append(button);summary.append(li);
+ }
+}
+for(const button of document.querySelectorAll(".tab"))button.onclick=()=>show(button.dataset.view);
+$("period").onchange=renderChart;
+$("calendar-prev").onclick=()=>calendarMonth(-1);
+$("calendar-next").onclick=()=>calendarMonth(1);
+window.addEventListener("resize",()=>{if(active==="chart"&&!$("workspace").hidden)renderChart();});
+
+const surveys = {
+ stq: {
+  title:"Темперамент · STQ‑77Ru",
+  instruction:"Оцени, насколько ты согласна с каждым утверждением.",
+  labels:["Совершенно не согласен","Скорее не согласен","Скорее согласен","Совершенно согласен"],
+  items:[
+  "В свободное время я с удовольствием занимаюсь физическим трудом.",
+  "Мне довольно легко отказаться от плана, в который вложено много усилий, и перейти к новому.",
+  "Я люблю участвовать в спортивных играх, требующих быстрых движений.",
+  "В большой компании я могу без устали говорить со многими собеседниками.",
+  "Я обычно скучаю, если люди вокруг говорят о политике или науке.",
+  "Мне легко вести быстрые разговоры",
+  "Когда я жду кого-то, кто делает все медленно, я часто подгоняю его.",
+  "Я сохраняю оптимизм даже в сложных ситуациях.",
+  "Я не люблю рискованные дела.",
+  "Я быстро переключаюсь между несколькими задачами, когда это нужно.",
+  "Меня часто мучают сожаления и чувство недовольства результатами своих действий.",
+  "Я постоянно хочу приобретатъ новые знания.",
+  "Я никогда не опаздывал(а) на свидание или на работу.",
+  "Мне нравятся физически-напряженные занятия и игры.",
+  "Нет особого смысла ломать себе голову почему что-то случается и как что-то работает",
+  "Я довольно быстро выполняю физическую работу.",
+  "Я могу вести длинные объяснения и дискуссии с кем угодно.",
+  "Я почти никогда не злюсь, даже когда что-то не получается.",
+  "Мне нравится говорить быстро.",
+  "Интересы, проблемы и желания других людей для меня закон.",
+  "Я предпочитаю пользоваться сервисом в компаниях, которые мне знакомы, и не пробовать другие места, даже если другие компании могут быть лучше.",
+  "Даже во взрослом возрасте я делал достаточно рисковые вещи, чисто ради удовольствия",
+  "С детства у меня много интересов и проектов, не оставляющих мне времени на отдых..",
+  "Я без труда рассказываю о себе незнакомым людям.",
+  "При умственной работе (чтении, планировании, подсчетах) я устаю очень быстро.",
+  "Бывает, что я говорю о вещах, в которых не разбираюсь.",
+  "Я могу довести долгую физическую работу до конца без перерыва на отдых",
+  "Меня часто критикуют за то, что я не волнуюсь о многих вещах беспокоющих других людей.",
+  "Движения моих рук быстры и стремительны.",
+  "В свободное время я предпочитаю общаться с людьми, чем заниматься чем-то своим.",
+  "В физической работе я быстро набираю темп.",
+  "Я говорю свободно, без запинок.",
+  "Часто бывает, что я слишком быстро или сильно на что-то среагировал(а), и это привело к нежелательным последствиям.",
+  "Лучше всегда просто ожидать худшего чем быть плохо подготовленным к этому",
+  "Меня часто раздражает, когда люди тратят мое время рассказывая про свои неудачи.",
+  "Я люблю интеллектуальные игры, даже если в них требуется длительное размышление.",
+  "Я часто колеблюсь, когда меня неожиданно просят сделать то, о чём не предупреждали заранее.",
+  "На основной работе я предпочитаю умственную, а не физическую активность.",
+  "Я иногда сплетничаю.",
+  "Я достаточно долго могу заниматься физической работой до того, как устану.",
+  "Длительная подготовка и планирование каких-то событий меня выматывают, мне легче ориентироваться \"на месте\".",
+  "Я предпочитаю выполнять физическую работу в быстром темпе.",
+  "С соседями или сотрудниками я обычно общаюсь очень коротко, поэтому я не считаюсь \"социальным\" человеком.",
+  "Может я и зануда, но я обычно ищу научные, а не мистические объяснения всему необычному",
+  "Мне трудно говорить быстро.",
+  "Если какое-то дело занимает слишком долго, я либо пытаюсь все ускорить, либо махаю на это рукой.",
+  "Места, в которых я не планировал оказаться или неожиданные повороты событий вызывают у меня скорее тревогу, чем любопытство.",
+  "Предпринять что-то рисковое - это лучший способ борьбы со скукой.",
+  "Мне довольно легко начать детальное планирование и запуск даже сложных проектов.",
+  "Мне всегда интересны мысли и мотивация даже самых плохих людей",
+  "Мне легко выполнять умственную работу, требующую длительного внимания.",
+  "У меня нет времени на проблемы других людей.",
+  "Я быстро устаю от ручного труда.",
+  "Я люблю экспериментировать с чем-то новым и стимулирующим, что дает мне необычные ощущения.",
+  "Я могу делать домашние дела в быстром темпе, и качество при этом не пострадает.",
+  "Даже находясь в тесном кругу друзей я остаюсь молчаливым.",
+  "Когда я ошибаюсь, мне гораздо легче это пережить, чем людям вокруг.",
+  "Я не люблю одалживать свои вещи другим людям",
+  "Несколько раз у меня были неприятности на работе из-за моей импульсивности.",
+  "В неопределенных ситуациях мне часто нужны люди, которые меня поддерживают и подбодряют.",
+  "Мне нравятся очень быстрая езда на машине или катания на крутых аттракционах.",
+  "Мне нравится философия.",
+  "Многие из моих действий направлены больше на помощь другим чем на мои собственные интересы",
+  "При выборе ТВ программы между спортивной передачей, романтическим или документальным фильмом, я выбрал(а) бы последнее.",
+  "Я способен (а) выполнять длительную физическую работу без утомления.",
+  "Я не очень быстро говорю, но у меня много есть чем поделиться.",
+  "Приступая к решению даже несложной задачи, я испытываю чувство неуверенности.",
+  "Я избегаю длинные речи и разговоры.",
+  "Я часто переделываю что-то по-новому, и даже нескольку раз, когда другие советуют оставить все как есть.",
+  "Мне трудно читать вслух в быстром темпе.",
+  "У меня не хватает терпения в делах требующих долгого ожидания.",
+  "Когда я путешествую, я заранее проверяю, где я остановлюсь, и что это место безопасно.",
+  "Когда какое-то дело доставляет мне удовольствие, мне трудно остановиться и прекратить его, даже если оно становится рискованно.",
+  "Я часто высказываю то, что приходит в голову, даже другие это не одобряют.",
+  "Мне нравится изучать экономику, науку или политику в свободное время, т.к. это помогает мне даже в каждодневной жизни.",
+  "Я так легко отвлекаюсь на проблемы других людей, что часто забываю о собственных.",
+  "Среди моих знакомых есть люди, которые мне явно не нравятся."
+],
+  max:4,
+  scales:[
+   ["Физическая выносливость","Способность подолгу сохранять силы при физической работе.",[1,14,27,40,-53,65]],
+   ["Физический темп","Привычная скорость движений и физических действий.",[3,16,29,31,42,55]],
+   ["Поиск ощущений","Интерес к новым, интенсивным или рискованным впечатлениям.",[-9,22,48,54,61,73]],
+   ["Социальная выносливость","Способность долго сохранять активность в общении.",[4,17,30,-43,-56,-68]],
+   ["Темп речи","Привычная скорость речи и словесных реакций.",[6,19,32,-45,-66,-70]],
+   ["Эмпатия","Внимание к переживаниям, нуждам и мотивам других людей.",[20,-35,50,-52,63,76]],
+   ["Умственная выносливость","Способность долго заниматься делами, требующими внимания и размышления.",[12,-25,36,38,-41,51]],
+   ["Пластичность","Лёгкость переключения между планами, задачами и способами действий.",[2,10,23,-37,49,69]],
+   ["Интерес к закономерностям","Склонность искать объяснения, связи и принципы происходящего.",[-5,-15,44,62,64,75]],
+   ["Уверенность в себе","Склонность сохранять уверенность и спокойствие при трудностях.",[8,-11,18,24,28,57]],
+   ["Импульсивность","Склонность реагировать быстро, прежде чем обдумать последствия.",[7,33,46,59,71,74]],
+   ["Чувствительность к неопределённости","Склонность тревожиться или искать опору, если ситуация непредсказуема.",[21,34,47,60,67,72]],
+   ["Контрольная шкала","Служебный показатель ответов на контрольные утверждения.",[13,-26,-39,-58,-77]]
+  ],
+  mean:false
+ },
+ tipi: {
+  title:"Черты личности · TIPI‑RU",
+  instruction:"Продолжи фразу «Я воспринимаю себя как…». 1 — полное несогласие, 4 — промежуточный ответ, 7 — полное согласие.",
+  labels:["Полностью не согласен","Не согласен","Скорее не согласен","Ни согласен, ни не согласен","Скорее согласен","Согласен","Полностью согласен"],
+  items:["открытого, полного энтузиазма","критичного, склонного спорить","надежного и дисциплинированного","тревожного, меня легко расстроить","открытого для нового опыта, сложного","замкнутого, тихого","сочувствующего, сердечного","неорганизованного, беспечного","спокойного, эмоционально устойчивого","обыкновенного, не творческого"],
+  max:7,
+  scales:[
+   ["Экстраверсия","Общительность и энергичность во взаимодействии с другими.",[1,-6]],
+   ["Дружелюбие","Склонность проявлять сочувствие и тепло в общении.",[-2,7]],
+   ["Добросовестность","Склонность соблюдать договорённости и организовывать дела.",[3,-8]],
+   ["Эмоциональная стабильность","Склонность сохранять спокойствие, когда что-то расстраивает.",[-4,9]],
+   ["Открытость новому опыту","Интерес к новым идеям, занятиям и впечатлениям.",[5,-10]]
+  ],
+  mean:true
+ }
+};
+function scoreSurvey(survey, answers){
+ if(answers.length!==survey.items.length||answers.some(value=>!Number.isInteger(value)||value<1||value>survey.max)){
+  throw new Error("Ответь на все утверждения.");
+ }
+ return survey.scales.map(([name,description,key])=>{
+  const sum=key.reduce((total,item)=>{
+   const answer=answers[Math.abs(item)-1];
+   return total+(item<0?survey.max+1-answer:answer);
+  },0);
+  return {name,description,score:survey.mean?sum/key.length:sum,min:survey.mean?1:key.length,max:survey.mean?survey.max:survey.max*key.length};
+ });
+}
+const surveysPanel=$("survey-panel");
+const surveyCards=$("survey-cards");
+let surveyProgress;
+function openSurvey(id){
+ surveyProgress={id,index:0,answers:[]};
+ surveyCards.hidden=true;
+ surveysPanel.hidden=false;
+ renderSurvey();
+}
+function renderSurvey(){
+ const {id,index,answers}=surveyProgress;
+ const survey=surveys[id];
+ const count=survey.items.length;
+ const options=survey.labels.map((label,i)=>
+  '<button class="answer" type="button" aria-pressed="'+(answers[index]===i+1)+'">'+(i+1)+' · '+label+'</button>'
+ ).join("");
+ surveysPanel.innerHTML='<h3 tabindex="-1" id="survey-heading">'+survey.title+'</h3><p class="muted">'+survey.instruction+
+  '</p><p>Утверждение '+(index+1)+' из '+count+'</p><progress max="'+count+'" value="'+(index+1)+'" aria-label="Ход опроса"></progress>'+
+  '<p class="survey-statement">'+survey.items[index]+'</p><div id="survey-options" role="group" aria-label="Варианты ответа">'+options+'</div>'+
+  '<div class="test-actions"><button class="link" id="survey-back" type="button">Назад</button><button class="primary" id="survey-next" type="button" '+(answers[index]?'':'disabled')+'>'+
+  (index===count-1?'Показать результат':'Далее')+'</button></div>';
+ const buttons=[...$("survey-options").children];
+ buttons.forEach((button,i)=>{button.onclick=()=>{
+  answers[index]=i+1;
+  buttons.forEach((option,n)=>option.setAttribute("aria-pressed",String(i===n)));
+  $("survey-next").disabled=false;
+ };});
+ $("survey-back").onclick=()=>{
+  if(index===0){closeSurvey();return;}
+  surveyProgress.index--;
+  renderSurvey();
+ };
+ $("survey-next").onclick=async()=>{
+  if(index===count-1){
+   const current=revision,progress=surveyProgress;
+   const next=$("survey-next"),submitted=answers.slice();
+   let status=$("survey-save-status");
+   if(!status){
+    status=document.createElement("p");status.id="survey-save-status";
+    status.setAttribute("role","status");surveysPanel.append(status);
+   }
+   next.disabled=true;
+   const saved=await saveItem("survey",id,submitted);
+   if(current!==revision)return;
+   if(saved)surveyResults.set(id,submitted);
+   if(progress!==surveyProgress)return;
+   if(!saved){status.textContent="Не удалось сохранить результат. Попробуй ещё раз.";next.disabled=false;return;}
+   showSurveyResult(id,submitted);
+  }else{
+   surveyProgress.index++;
+   renderSurvey();
+  }
+ };
+ $("survey-heading").focus();
+}
+function showSurveyResult(id,answers){
+ const survey=surveys[id];
+ const results=scoreSurvey(survey,answers);
+ surveyCards.hidden=true;
+ surveysPanel.hidden=false;
+ const rows=results.map(({name,description,score,min,max})=>
+  '<div class="survey-scale"><strong>'+name+'</strong><span> '+score.toLocaleString("ru-RU")+' из '+max+
+  '</span><meter min="'+min+'" max="'+max+'" value="'+score+'" aria-label="'+name+'"></meter><p class="muted">'+description+'</p></div>'
+ ).join("");
+ surveysPanel.innerHTML='<h3 id="survey-heading" tabindex="-1">'+survey.title+'</h3><p>Твой профиль по шкалам опросника</p>'+rows+
+  '<p class="hint">Баллы описывают твои ответы по каждой шкале. Результат предназначен для самонаблюдения.</p>'+
+  '<button class="primary" id="survey-close" type="button">К списку тестов</button>';
+ $("survey-close").onclick=closeSurvey;
+ $("survey-heading").focus();
+}
+function closeSurvey(){
+ surveyProgress=undefined;
+ surveysPanel.hidden=true;
+ surveyCards.hidden=false;
+ updateSurveyCards();
+}
+function updateSurveyCards(){
+ for(const id of Object.keys(surveys)){
+  const answers=surveyResults.get(id);
+  const survey=surveys[id];
+  const hasResult=Array.isArray(answers)&&answers.length===survey.items.length&&
+   answers.every(value=>Number.isInteger(value)&&value>=1&&value<=survey.max);
+  const review=$("review-"+id);
+  review.hidden=!hasResult;
+  review.onclick=()=>showSurveyResult(id,answers);
+  $("start-"+id).textContent=hasResult?"Пройти заново":"Начать опрос";
+ }
+}
+for(const id of Object.keys(surveys))$("start-"+id).onclick=()=>openSurvey(id);
+
+// This code is included only in the GitHub Pages build.
+const SUPABASE_URL = "ВСТАВЬ_URL_SUPABASE";
+const SUPABASE_KEY = "ВСТАВЬ_ПУБЛИЧНЫЙ_КЛЮЧ_SUPABASE";
+const table = "quiet_leaf_items";
+const surveyResults = new Map();
+let client, account = null, revision = 0, loaded = false;
+let authBusy = false, composerBusy = false, calendarBusy = false;
+const accountStatus = () => $("account-status");
+
+function lockDiary(){
+ loaded = false;
+ $("workspace").hidden = $("nav").hidden = true;
+ $("account-panel").hidden = false;
+ $("account-form").hidden = Boolean(account);
+ $("account-signout").hidden = !account;
+}
+
+function clearDiary(){
+ entries = [];
+ calendarRatings = {};
+ selectedDate = day();
+ surveyResults.clear();
+ pending.clear();
+ closeSurvey();
+ surveysPanel.replaceChildren();
+ for(const id of ["messages","history-days","calendar-days","calendar-actions",
+   "chart-points","mood-overview","print-summary","chart-status"])$(id).replaceChildren();
+ $("print-mood").onclick = null;
+ $("canvas").width = $("canvas").width;
+ $("note").value = $("rating").value = $("status").textContent = "";
+ $("calendar-status").textContent = $("account-email").textContent = "";
+ $("account-action-status").textContent = "";
+ $("composer").querySelector('[type="submit"]').disabled = false;
+ composerBusy = calendarBusy = false;
+}
+
+function ownItems(owner){
+ return client.from(table).select("*").eq("user_id",owner);
+}
+
+async function loadAccount(session, retry = false){
+ const owner = session?.user?.id ?? null;
+ if(owner === account && !retry)return;
+ const current = ++revision;
+ account = owner;
+ lockDiary();
+ clearDiary();
+ $("account-retry").hidden = true;
+ if(!owner){accountStatus().textContent = "";return;}
+ $("account-email").textContent = session.user.email ?? "";
+ accountStatus().textContent = "Загружаем дневник…";
+ try{
+  const rows = [];
+  for(let offset = 0;;offset += 100){
+   const {data,error} = await ownItems(owner)
+    .order("created_at").order("kind").order("item_id").range(offset,offset+99);
+   if(current !== revision)return;
+   if(error)throw error;
+   rows.push(...data);
+   if(data.length < 100)break;
+  }
+  for(const row of rows){
+   if(row.kind === "entry"){
+    const entry = {...row.payload,...row.analysis,id:row.item_id};
+    if(row.follow_up)entry.followUp = row.follow_up;
+    entries.push(entry);
+   }else if(row.kind === "calendar"){
+    calendarRatings[row.item_id] = row.payload;
+   }else if(row.kind === "survey"){
+    surveyResults.set(row.item_id,row.payload);
+   }
+  }
+  loaded = true;
+  accountStatus().textContent = "";
+  $("account-panel").hidden = true;
+  show("chat");
+ }catch{
+  if(current !== revision)return;
+  $("account-retry").hidden = false;
+  accountStatus().textContent = "Не удалось загрузить дневник. Проверь подключение и повтори попытку.";
+ }
+}
+
+async function saveItem(kind,id,payload){
+ if(!loaded)return false;
+ const owner = account, current = revision;
+ try{
+  const items = client.from(table);
+  const {error} = payload === undefined
+   ? await items.delete().eq("user_id",owner).eq("kind",kind).eq("item_id",id)
+   : await items.upsert({user_id:owner,kind,item_id:id,payload});
+  return current === revision && !error;
+ }catch{return false;}
+}
+
+async function writeEntry(entry,changes){
+ if(!loaded)return false;
+ const owner = account, current = revision;
+ try{
+  const items = client.from(table);
+  if(changes){
+   const patch = "followUp" in changes ? {follow_up:changes.followUp} : {analysis:changes};
+   const {data,error} = await items.update(patch).eq("user_id",owner)
+    .eq("kind","entry").eq("item_id",entry.id).select("item_id").single();
+   if(current !== revision || error || !data)return false;
+   Object.assign(entry,changes);
+  }else{
+   const {error} = await items.insert({user_id:owner,kind:"entry",item_id:entry.id,payload:entry});
+   if(current !== revision || error)return false;
+   entries.push(entry);
+  }
+  return true;
+ }catch{return false;}
+}
+
+function authError(error){
+ const messages = {
+  invalid_credentials:"Проверь email и пароль.",
+  email_not_confirmed:"Сначала подтверди email по ссылке из письма.",
+  weak_password:"Выбери более надёжный пароль.",
+  over_email_send_rate_limit:"Слишком много попыток. Попробуй позже.",
+  email_address_not_authorized:"Отправка писем на этот адрес пока не настроена."
+ };
+ return messages[error?.code] ?? "Не удалось выполнить запрос. Проверь подключение и попробуй ещё раз.";
+}
+
+function setupAccount(){
+ lockDiary();
+ const form = $("account-form");
+ if(!globalThis.supabase || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL)
+  || !SUPABASE_KEY.startsWith("sb_publishable_")){
+  form.querySelector("fieldset").disabled = true;
+  accountStatus().textContent = "Вход пока недоступен. Для работы сайта нужно подключение к Supabase.";
+  return;
+ }
+ client = globalThis.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>void loadAccount(session),0);});
+ form.querySelector("fieldset").disabled = false;
+ accountStatus().textContent = "";
+ form.onsubmit = async event=>{
+  event.preventDefault();
+  if(authBusy || account)return;
+  authBusy = true;
+  const fields = form.querySelector("fieldset");
+  fields.disabled = true;
+  const email = $("account-address").value.trim();
+  const password = $("account-password").value;
+  const registering = event.submitter?.value === "signup";
+  if(registering && password.length < 8){
+   accountStatus().textContent = "Для регистрации придумай пароль из 8 или более символов.";
+   authBusy = false;
+   fields.disabled = false;
+   return;
+  }
+  accountStatus().textContent = registering ? "Создаём аккаунт…" : "Входим…";
+  try{
+   const {data,error} = registering
+    ? await client.auth.signUp({email,password})
+    : await client.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   $("account-password").value = "";
+   if(!data.session)accountStatus().textContent = "Если регистрация прошла, на почту придёт ссылка для подтверждения. Затем можно войти.";
+  }catch(error){accountStatus().textContent = authError(error);}
+  finally{authBusy = false;fields.disabled = false;}
+ };
+ $("account-retry").onclick = async ()=>{
+  try{
+   const {data,error} = await client.auth.getSession();
+   if(error)throw error;
+   await loadAccount(data.session,true);
+  }catch(error){accountStatus().textContent = authError(error);}
+ };
+ const signout = async event=>{
+  const button = event.currentTarget;
+  button.disabled = true;
+  try{
+   const {error} = await client.auth.signOut({scope:"local"});
+   if(error)throw error;
+   await loadAccount(null);
+   form.reset();
+  }catch(error){$("account-action-status").textContent = authError(error);}
+  finally{button.disabled = false;}
+ };
+ $("account-signout").onclick = $("workspace-signout").onclick = signout;
+}
+
+setupAccount();
+</script></body></html>
+
+
+
+
