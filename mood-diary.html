@@ -292,39 +292,54 @@ function message(text,kind){
 }
 const pending=new Set();
 function chatReply(entry){
- const text=entry.text.toLowerCase().replaceAll("ё","е").trim();
- if(/(?:не хочу (?:больше |дальше )?(?:писать|говорить|обсуждать|рассказывать)|(?:все|хватит) на сегодня|на сегодня все|на этом все|^(?:спасибо|пока)[.! ]*$)/.test(text)){
+ const text=entry.text.toLowerCase().replaceAll("ё","е").trim().replace(/\s+/g," ");
+ const stops=/(?:не хочу (?:больше |дальше )?(?:писать|говорить|обсуждать|рассказывать)|(?:все|хватит) на сегодня|на сегодня все|на этом все|можно (?:на этом )?закончить|давай (?:на этом )?остановимся|^(?:спасибо|пока)[.! ]*$)/;
+ if(stops.test(text)){
   return {reply:"Хорошо, остановимся здесь."};
  }
- const onlyListen=/(?:без (?:советов|вопросов)|не (?:надо |нужно )?(?:задавай(?:ть)? вопрос|давай(?:ть)? совет)|не спрашивай|просто (?:хочу |хотел[аи]? )?(?:выговориться|поделиться|записать)|просто послушай)/.test(text);
+ if(/^(?:да|нет|ага|угу|понятно|хорошо|ок)[.! ]*$/.test(text))return {reply:"Угу, я слушаю."};
+ const onlyListen=/(?:без (?:лишних )?вопросов|не (?:надо |нужно )?(?:задавай(?:ть)? (?:мне )?вопрос|спрашивай)|не хочу (?:отвечать|вопросов)|просто (?:выслушай|послушай)|просто (?:хочу |хотел[аи]? )?(?:выговориться|поделиться|записать))/.test(text);
+ const wantsQuestion=/(?:задай (?:мне )?вопрос|спроси меня|можешь (?:меня )?спросить|хочу (?:это )?обсудить|давай (?:об этом )?поговорим|помоги (?:мне )?разобраться)/.test(text);
+ const uncertainty=/(?:не (?:понимаю|знаю)[, ]+(?:почему|отчего|что (?:я )?чувствую|что со мной)|не могу понять[, ]+(?:почему|отчего|что (?:я )?чувствую))/.test(text);
  const response=reflectOnEntry(text);
- return onlyListen?{reply:response.reply}:response;
+ return onlyListen?{reply:response.reply}:{...response,wantsQuestion,ask:uncertainty};
 }
 function reflectOnEntry(text){
- const conflict=/(?:поссор|поругал|обидел|конфликт)/.test(text);
- const late=/опоздал/.test(text), grade=/двойк/.test(text), cold=/замерз/.test(text);
+ // Count only recognizable events and avoid reading a simple negation as an event.
+ const stated=text.replace(/(^|[^а-я])не (?:очень |сильно |особо )?(?:поссор[а-я]*|поругал[а-я]*|опоздал[а-я]*|замерз[а-я]*|устал[а-я]*|волнуюсь|боюсь|тревож[а-я]*|нервнича[а-я]*|груст[а-я]*|расстро[а-я]*|плакал[а-я]*|обрадова[а-я]*|радую[а-я]*|справил[а-я]*)(?=$|[^а-я])/g,"$1");
+ const conflict=/(?:поссор|поругал|конфликт)/.test(stated);
+ const withMom=/(?:с мамой)/.test(stated);
+ const late=/опоздал/.test(stated), grade=/получ[аи]?л[аи]? двойк|поставил[аи]? двойк/.test(stated), cold=/замерз/.test(stated);
+ const tired=/(?:устал|вымотал|не высп|нет сил)/.test(stated);
  const difficult=/(?:плохой день|тяжелый день|ужасный день|все пошло не так|все навалилось)/.test(text);
- const events=[conflict,late,grade,cold].filter(Boolean).length;
- if(events>=2||difficult){
-  const details=[];
-  if(conflict)details.push(/(?:мамой|мам[аыуе])/.test(text)?"ссора с мамой":"ссора");
-  if(late)details.push(/на пар/.test(text)?"опоздание на пары":"опоздание");
-  if(grade)details.push("двойка");
-  if(cold)details.push("холод");
+ const gradeFive=/(?:получ[аи]?л[аи]?|поставил[аи]?|выставил[аи]?)\s+(?:(?:мне|целую)\s+)?(?:пять|пятерк[ауи]|5)(?![а-я0-9])/.test(stated);
+ const english=/англ/.test(stated);
+ const details=[];
+ if(conflict)details.push(withMom?"ссора с мамой":"ссора");
+ if(late)details.push(/на пар/.test(stated)?"опоздание на пары":"опоздание");
+ if(grade)details.push("двойка");
+ if(cold)details.push("холод на улице");
+ if(details.length&&(details.length>=2||difficult)){
   const context=new Intl.ListFormat("ru",{style:"long",type:"conjunction"}).format(details);
-  const reply=context?context[0].toUpperCase()+context.slice(1)+". Похоже, всё это разом сделало день особенно тяжёлым.":"Похоже, сегодня многое пошло не так. Спасибо, что рассказала, каким для тебя был этот день.";
-  return {reply,question:events>=2?"Что из случившегося сейчас сильнее всего отзывается?":"Какой момент этого дня сильнее всего запомнился?",ask:true};
+  return {reply:"За один день столько всего навалилось: "+context+". Похоже, день правда выдался тяжёлым.",question:"Что из этого сейчас больше всего хочется обсудить?"};
  }
- if (/(?:получ[аи]?л[аи]?|поставил[аи]?|выставил[аи]?)\s+(?:(?:мне|целую)\s+)?(?:пять|пят[её]рк[ауи]|5)(?![а-я0-9])/.test(text)) {
-  const reply=/англ/.test(text)?"Пятёрка по английскому, здорово!":"Пятёрка, здорово!";
-  return {reply,question:"Что у тебя сегодня особенно хорошо получилось?"};
+ if(gradeFive){
+  const good=english?"Пятёрка по английскому":"Пятёрка";
+  return tired
+   ?{reply:good+" и усталость после всего дня. Похоже, было место и хорошему, и тяжёлому.",question:"Что для тебя значила пятёрка в тот момент?"}
+   :{reply:good+", здорово! Приятно, когда в обычном дне случается такой момент.",question:"Что тебе больше всего запомнилось в этот момент?"};
  }
- if (/(?:устал|вымотал|не высп|нет сил)/.test(text))return {reply:"По твоим словам, сегодня сил почти не осталось. Спасибо, что написала об этом.",question:"В какой момент особенно почувствовалась усталость?"};
- if (conflict)return {reply:/мамой/.test(text)?"Ссора с мамой, похоже, осталась у тебя в мыслях. Спасибо, что рассказала о ней.":"Похоже, этот конфликт тебя задел. Спасибо, что рассказала.",question:"Что в этом разговоре тебе больше всего запомнилось?",ask:true};
- if (/(?:тревож|боюсь|страшно|нервнича|волнуюсь)/.test(text))return {reply:"Похоже, это всё ещё тебя волнует. Спасибо, что поделилась тем, что сейчас происходит.",question:"Какая мысль сейчас чаще всего возвращается?",ask:true};
- if (/(?:расстро|груст|плакал|тоскливо)/.test(text))return {reply:"Похоже, тебе сейчас тяжело. Спасибо, что поделилась этим здесь.",question:"Что сегодня особенно тебя расстроило?",ask:true};
- if (/(?:обрадова|радую|горжусь|счастлив|ура|получилось|справил)/.test(text))return {reply:"Здорово, что у тебя был такой момент!",question:"Что из него особенно хочется запомнить?"};
- return {reply:"Спасибо, что поделилась кусочком своего дня.",question:"Что из этого тебе хочется запомнить?"};
+ if(conflict)return {reply:withMom?"Ссора с мамой звучит тяжело. Спасибо, что говоришь об этом.":"Непросто, когда разговор заканчивается ссорой. Я слушаю.",question:"Что в этом разговоре больше всего задело?"};
+ if(/(?:тревож|боюсь|страшно|нервнича|волнуюсь)/.test(stated)){
+  if(/(?:экзамен|зачет|защит)/.test(stated))return {reply:"Перед таким важным моментом бывает тревожно. Спасибо, что говоришь об этом.",question:"Какая часть предстоящего события сейчас волнует сильнее всего?"};
+  return {reply:"По твоим словам, сейчас тревожно. Об этом можно рассказать здесь столько, сколько хочется.",question:"В какой момент стало тревожно?"};
+ }
+ if(/(?:расстро|груст|плакал|тоскливо|одинок|скучаю)/.test(stated))return {reply:"Похоже, сегодня было тяжело. Я слушаю, даже если пока трудно подобрать слова.",question:"Что из сегодняшнего дня сейчас сильнее всего отзывается?"};
+ if(tired)return {reply:"Похоже, этот день забрал много сил. Спасибо, что нашлось время записать, как он прошёл.",question:"В какой момент усталость стала особенно заметной?"};
+ if(difficult||details.length)return {reply:"Звучит как непростой день. Спасибо, что рассказываешь об этом.",question:"Какой момент этого дня больше всего хочется обсудить?"};
+ if(/(?:обрадова|радую|горжусь|счастлив|ура|получилось|справил)/.test(stated))return {reply:"Здорово, что сегодня было что-то, что тебя порадовало. Такие моменты приятно сохранить.",question:"Что из этого момента хочется запомнить?"};
+ if(/(?:прогулял|гулял|прогулк)/.test(stated))return {reply:"Спасибо за историю про прогулку. Такие обычные кусочки дня тоже интересно перечитать позже.",question:"Что тебе запомнилось на прогулке?"};
+ return {reply:"Спасибо за эту запись. Я слушаю.",question:"О чём из этой записи хочется рассказать чуть подробнее?"};
 }
 function renderChat(){
  const log=$("messages");log.replaceChildren();
@@ -340,9 +355,8 @@ function renderChat(){
   message(e.text,"user");
   const response=chatReply(e);
   message(response.reply,"assistant");
-  const wantsQuestion=/(?:^|[\s,.])(?:задай (?:мне )?вопрос|спроси меня)(?:$|[\s,.!?])/i.test(e.text);
   const automatic=response.ask&&(lastQuestionDate!==e.date||index-lastQuestionIndex>2);
-  const question=response.question&&(e.followUp||(automatic||wantsQuestion?response.question:null));
+  const question=response.question&&(e.followUp||(automatic||response.wantsQuestion?response.question:null));
   if(question){
    message(question,"assistant");
    lastQuestionIndex=index;lastQuestionDate=e.date;
