@@ -774,6 +774,7 @@ const ACCOUNT_RETURN_URL = "https://ap657291-crypto.github.io/quiet-leaf/";
 const table = "quiet_leaf_items";
 const surveyResults = new Map();
 let client, account = null, revision = 0, loaded = false;
+let activeSession, refreshInFlight;
 let authBusy = false, composerBusy = false, calendarBusy = false;
 const accountStatus = () => $("account-status");
 
@@ -808,8 +809,45 @@ function ownItems(owner){
  return client.from(table).select("*").eq("user_id",owner);
 }
 
+async function sessionFor(owner,current,replaceToken){
+ if(revision !== current || activeSession?.user.id !== owner)return null;
+ const cached = activeSession;
+ const isFresh = cached.access_token && (!cached.expires_at || cached.expires_at > Date.now()/1000+30);
+ if(isFresh && cached.access_token !== replaceToken)return cached;
+ if(!cached.refresh_token)return null;
+ if(refreshInFlight?.revision !== current){
+  const task = {revision:current};
+  task.promise = client.auth.refreshSession({refresh_token:cached.refresh_token}).then(({data,error})=>{
+   if(error || revision !== current || data.session?.user.id !== owner)return null;
+   activeSession = data.session;
+   return activeSession;
+  }).finally(()=>{if(refreshInFlight === task)refreshInFlight=undefined;});
+  refreshInFlight = task;
+ }
+ return refreshInFlight.promise;
+}
+
+async function accountRequest(owner,current,query){
+ const expired = {data:null,status:401,error:{code:"session_missing"}};
+ const send = session=>query().setHeader("Authorization","Bearer "+session.access_token);
+ let session = await sessionFor(owner,current);
+ if(!session || revision !== current)return expired;
+ const result = await send(session);
+ if(result.status !== 401 || revision !== current)return result;
+ session = await sessionFor(owner,current,session.access_token);
+ if(!session || revision !== current)return expired;
+ return send(session);
+}
+
+function showSaveIssue(result,current){
+ if(revision===current && result?.status===401){
+  $("account-action-status").textContent="Сеанс входа закончился. Войди снова, чтобы сохранять изменения в аккаунте.";
+ }
+}
+
 async function loadAccount(session, retry = false){
  const owner = session?.user?.id ?? null;
+ activeSession = session;
  if(owner === account && !retry)return;
  const current = ++revision;
  account = owner;
@@ -822,8 +860,8 @@ async function loadAccount(session, retry = false){
  try{
   const rows = [];
   for(let offset = 0;;offset += 100){
-   const {data,error} = await ownItems(owner)
-    .order("created_at").order("kind").order("item_id").range(offset,offset+99);
+   const {data,error} = await accountRequest(owner,current,()=>ownItems(owner)
+    .order("created_at").order("kind").order("item_id").range(offset,offset+99));
    if(current !== revision)return;
    if(error)throw error;
    rows.push(...data);
@@ -855,11 +893,14 @@ async function saveItem(kind,id,payload){
  if(!loaded)return false;
  const owner = account, current = revision;
  try{
-  const items = client.from(table);
-  const {error} = payload === undefined
-   ? await items.delete().eq("user_id",owner).eq("kind",kind).eq("item_id",id)
-   : await items.upsert({user_id:owner,kind,item_id:id,payload});
-  return current === revision && !error;
+  const result = await accountRequest(owner,current,()=>{
+   const items = client.from(table);
+   return payload === undefined
+    ? items.delete().eq("user_id",owner).eq("kind",kind).eq("item_id",id)
+    : items.upsert({user_id:owner,kind,item_id:id,payload});
+  });
+  showSaveIssue(result,current);
+  return current === revision && !result.error;
  }catch{return false;}
 }
 
@@ -867,16 +908,17 @@ async function writeEntry(entry,changes){
  if(!loaded)return false;
  const owner = account, current = revision;
  try{
-  const items = client.from(table);
   if(changes){
    const patch = "followUp" in changes ? {follow_up:changes.followUp} : {analysis:changes};
-   const {data,error} = await items.update(patch).eq("user_id",owner)
-    .eq("kind","entry").eq("item_id",entry.id).select("item_id").single();
-   if(current !== revision || error || !data)return false;
+   const result = await accountRequest(owner,current,()=>client.from(table).update(patch).eq("user_id",owner)
+    .eq("kind","entry").eq("item_id",entry.id).select("item_id").single());
+   showSaveIssue(result,current);
+   if(current !== revision || result.error || !result.data)return false;
    Object.assign(entry,changes);
   }else{
-   const {error} = await items.insert({user_id:owner,kind:"entry",item_id:entry.id,payload:entry});
-   if(current !== revision || error)return false;
+   const result = await accountRequest(owner,current,()=>client.from(table).insert({user_id:owner,kind:"entry",item_id:entry.id,payload:entry}));
+   showSaveIssue(result,current);
+   if(current !== revision || result.error)return false;
    entries.push(entry);
   }
   return true;
