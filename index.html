@@ -127,9 +127,14 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 .account-panel h1{margin-top:0;font-size:clamp(32px,6vw,48px)}
 #account-settings form{max-width:480px}
 #account-settings .primary{margin-top:6px}
+#account-settings h3{margin:24px 0 8px}
+.account-details{display:grid;gap:14px;margin:0;padding:16px 20px;border-radius:20px;background:var(--sage-soft)}
+.account-details dt{font-size:.875rem;color:var(--muted)}
+.account-details dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+#workspace-signout{margin-top:18px}
 #account-email{overflow-wrap:anywhere}
 </style></head>
-<body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="tab" data-view="account-settings">Аккаунт</button><button class="link" type="button" id="workspace-signout">Выйти</button></nav></div></header>
+<body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="tab" data-view="account-settings">Аккаунт</button></nav></div></header>
 <main>
 <section class="surface account-panel" id="account-panel" aria-labelledby="account-title">
  <h1 id="account-title">Твой дневник</h1>
@@ -158,8 +163,13 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 <section class="surface" id="chart" hidden><div class="chart-head"><h2>График настроения</h2><label>Период <select id="period"><option value="30">30 дней</option><option value="7">7 дней</option><option value="all">Всё время</option></select></label></div><p class="muted">Средняя оценка за день по шкале от 1 до 5. Отметка в календаре задаёт оценку дня. В остальные дни график использует оценки из записей.</p><div id="chart-status" role="status"></div><p id="chart-empty" class="empty" hidden>Здесь появится график после первой записи с оценкой.</p><canvas id="canvas" role="img" aria-label="График настроения по дням"></canvas><ul id="chart-points" class="points" aria-label="Открыть записи за день"></ul><div id="mood-overview" class="mood-overview" hidden></div><button id="print-mood" class="primary" type="button" hidden>Распечатать сводку</button></section>
 <section class="surface" id="calendar" hidden><h2>Календарь настроения</h2><div class="calendar-head"><h3 id="calendar-month"></h3><button class="tab" id="calendar-prev" aria-label="Предыдущий месяц">‹</button><button class="tab" id="calendar-next" aria-label="Следующий месяц">›</button></div><div class="calendar-grid" id="calendar-days"></div><p class="calendar-caption" id="calendar-caption"></p><div class="calendar-actions" id="calendar-actions"></div><p class="hint" id="calendar-status" role="status"></p></section>
 <section class="surface" id="history" hidden><div class="history-head"><h2>История записей</h2><button class="primary" id="history-new" type="button">Новая запись</button></div><div id="history-days"></div></section>
-<section class="surface account-panel" id="account-settings" hidden>
- <h2>Пароль для входа</h2>
+<section class="surface account-panel" id="account-settings" aria-labelledby="account-settings-title" hidden>
+ <h2 id="account-settings-title">Аккаунт</h2>
+ <dl class="account-details">
+  <div><dt>Электронная почта</dt><dd id="profile-email"></dd></div>
+  <div id="profile-registration" hidden><dt>Дата регистрации</dt><dd><time id="profile-created"></time></dd></div>
+ </dl>
+ <h3>Пароль для входа</h3>
  <p>Задай пароль для этого аккаунта, чтобы в следующий раз войти по электронной почте и паролю.</p>
  <form id="set-password-form">
   <fieldset>
@@ -170,6 +180,7 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
   </fieldset>
  </form>
  <p id="set-password-status" role="status"></p>
+ <button class="link" type="button" id="workspace-signout">Выйти из аккаунта</button>
 </section>
 <section class="surface" id="tests" hidden>
  <h2>Тесты</h2>
@@ -849,13 +860,25 @@ function clearDiary(){
  $("canvas").width = $("canvas").width;
  $("note").value = $("rating").value = $("status").textContent = "";
  $("calendar-status").textContent = $("account-email").textContent = "";
+ renderAccountDetails();
  $("account-action-status").textContent = "";
  $("set-password-form").reset();
  $("set-password-form").querySelector("fieldset").disabled = false;
- $("set-password-username").value = "";
  $("set-password-status").textContent = "";
  $("composer").querySelector('[type="submit"]').disabled = false;
  composerBusy = calendarBusy = false;
+}
+
+function renderAccountDetails(user){
+ const email=user?.email ?? "";
+ $("profile-email").textContent=email;
+ $("set-password-username").value=email;
+ const created=new Date(user?.created_at ?? NaN);
+ const date=Number.isFinite(created.getTime()) ? localDateTime(created).slice(0,10) : "";
+ const stamp=$("profile-created");
+ stamp.dateTime=date;
+ stamp.textContent=date ? fullDate(date) : "";
+ $("profile-registration").hidden=!date;
 }
 
 function ownItems(owner){
@@ -901,7 +924,10 @@ function showSaveIssue(result,current){
 async function loadAccount(session, retry = false){
  const owner = session?.user?.id ?? null;
  activeSession = session;
- if(owner === account && !retry)return;
+ if(owner === account && !retry){
+  if(owner)renderAccountDetails(session.user);
+  return;
+ }
  const current = ++revision;
  account = owner;
  lockDiary();
@@ -909,6 +935,7 @@ async function loadAccount(session, retry = false){
  $("account-retry").hidden = true;
  if(!owner){accountStatus().textContent = "";return;}
  $("account-email").textContent = session.user.email ?? "";
+ renderAccountDetails(session.user);
  accountStatus().textContent = "Загружаем дневник…";
  try{
   const rows = [];
@@ -941,7 +968,6 @@ async function loadAccount(session, retry = false){
   loaded = true;
   accountStatus().textContent = "";
   $("account-panel").hidden = true;
-  $("set-password-username").value = session.user.email ?? "";
   show(offerPassword ? "account-settings" : "chat");
   offerPassword = false;
  }catch{
