@@ -85,11 +85,12 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
   #tests article {padding:16px}
 }
 .survey-statement {font-size:clamp(20px,3vw,26px);font-weight:550;margin:20px 0}
-.survey-scale {padding:14px 0;border-bottom:1px solid var(--line)}
-.survey-scale span {float:right;margin-left:12px}
-.survey-scale p {margin:5px 0 0}
-#survey-panel progress,#survey-panel meter {width:100%;height:12px;accent-color:var(--olive)}
-#survey-panel meter {display:block;margin-top:8px}
+.survey-result {padding:22px;border-radius:24px;background:var(--sage-soft)}
+.survey-result h4 {font-family:Georgia,serif;font-size:clamp(1.7rem,4vw,2.4rem);font-weight:400;margin:6px 0 0}
+.survey-result p {margin:0}
+#survey-panel progress {width:100%;height:12px;accent-color:var(--olive)}
+.entry-time {display:block;font-size:.81rem;color:var(--muted);margin-top:5px;text-align:right}
+.bubble .entry-time {margin-bottom:0}
 #survey-close {margin-top:16px}
 .day-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.875rem}
 .day-divider::before,.day-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
@@ -171,19 +172,19 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
  <p id="set-password-status" role="status"></p>
 </section>
 <section class="surface" id="tests" hidden>
- <h2>Психологические опросники</h2>
+ <h2>Тесты</h2>
  <div id="survey-cards">
  <article>
-  <h3>Темперамент · STQ‑77Ru</h3>
-  <p>77 утверждений об активности, темпе действий и эмоциональных реакциях.</p>
+  <h3>Темперамент</h3>
+  <p class="hint">Автор опросника — И. Трофимова.</p>
   <div class="test-actions"><button class="primary" id="start-stq">Начать опрос</button><button class="link" id="review-stq" hidden>Открыть результат</button></div>
-  <p class="hint">Опросник структуры темперамента И. Трофимовой на основе модели В. Русалова. Русскую версию проверили А. Галлямова и Д. Григорьев (2025). © Psychological Services 4018, 2007. Для личного и исследовательского использования.</p>
+  <!-- STQ-77Ru: И. Трофимова на основе модели В. Русалова. © Psychological Services 4018, 2007. Для личного и исследовательского использования. -->
  </article>
  <article>
-  <h3>Черты личности · TIPI‑RU</h3>
-  <p>10 утверждений для оценки пяти черт личности.</p>
+  <h3>Тип личности</h3>
+  <p class="hint">Авторы опросника — С. Гослинг, П. Рентфру и У. Свонн.</p>
   <div class="test-actions"><button class="primary" id="start-tipi">Начать опрос</button><button class="link" id="review-tipi" hidden>Открыть результат</button></div>
-  <p class="hint">Опросник С. Гослинга, П. Рентфру и У. Свонна. Русская адаптация А. Сергеевой, Б. Кириллова и А. Джумагуловой (2016). © авторы русской адаптации, CC BY‑NC 4.0. Формулировки сохранены, добавлен экран подсчёта.</p>
+  <!-- TIPI-RU: С. Гослинг, П. Рентфру и У. Свонн. © авторы русской адаптации (2016), CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/. Формулировки сохранены. Приложение добавляет условную интерпретацию. -->
  </article>
  </div>
  <div id="survey-panel" hidden></div>
@@ -204,7 +205,8 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 const $=id=>document.getElementById(id);
 let entries=[];
 let active="chat",pipelinePromise;
-const day=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10);};
+const localDateTime=date=>new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString();
+const day=()=>localDateTime(new Date()).slice(0,10);
 const fmt=date=>new Date(date+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
 const fullDate=date=>new Date(date+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
 let calendarRatings={};
@@ -304,6 +306,7 @@ function renderHistory(selectedDay){
   for(const entry of notes){
    const note=document.createElement("p");
    note.className="history-entry";note.textContent=entry.text;
+   appendEntryTime(note,entry);
    card.append(note);
   }
   list.append(card);
@@ -315,6 +318,14 @@ function message(text,kind){
  const div=document.createElement("div");div.className="bubble "+kind;
  div.append(document.createTextNode(text));$("messages").append(div);
  return div;
+}
+function appendEntryTime(container,entry){
+ if(typeof entry.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time))return;
+ const stamp=document.createElement("time");
+ stamp.className="entry-time";
+ stamp.dateTime=entry.date+"T"+entry.time;
+ stamp.textContent=entry.time;
+ container.append(stamp);
 }
 const pending=new Set();
 function chatReply(entry){
@@ -378,7 +389,7 @@ function renderChat(){
    stamp.dateTime=e.date;stamp.textContent=fullDate(e.date);
    divider.append(stamp);log.append(divider);displayedDate=e.date;
   }
-  message(e.text,"user");
+  appendEntryTime(message(e.text,"user"),e);
   const response=chatReply(e);
   message(response.reply,"assistant");
   const automatic=response.ask&&(lastQuestionDate!==e.date||index-lastQuestionIndex>2);
@@ -462,7 +473,8 @@ $("composer").onsubmit=async event=>{
  const value=note.value.trim();if(!value){note.focus();return;}
  const authorRating=Number($("rating").value)||null;
  const id=globalThis.crypto?.randomUUID?.()??Date.now()+"-"+Math.random().toString(36).slice(2);
- const entry={id,date:day(),text:value,mood:authorRating,modelMood:null,reply:""};
+ const sentAt=localDateTime(new Date());
+ const entry={id,date:sentAt.slice(0,10),time:sentAt.slice(11,16),text:value,mood:authorRating,modelMood:null,reply:""};
  const current=revision;
  composerBusy=true;
  const send=$("composer").querySelector('[type="submit"]');
@@ -564,7 +576,7 @@ window.addEventListener("resize",()=>{if(active==="chart"&&!$("workspace").hidde
 
 const surveys = {
  stq: {
-  title:"Темперамент · STQ‑77Ru",
+  title:"Темперамент",
   instruction:"Оцени, насколько ты согласна с каждым утверждением.",
   labels:["Совершенно не согласен","Скорее не согласен","Скорее согласен","Совершенно согласен"],
   items:[
@@ -665,7 +677,7 @@ const surveys = {
   mean:false
  },
  tipi: {
-  title:"Черты личности · TIPI‑RU",
+  title:"Тип личности",
   instruction:"Продолжи фразу «Я воспринимаю себя как…». 1 — полное несогласие, 4 — промежуточный ответ, 7 — полное согласие.",
   labels:["Полностью не согласен","Не согласен","Скорее не согласен","Ни согласен, ни не согласен","Скорее согласен","Согласен","Полностью согласен"],
   items:["открытого, полного энтузиазма","критичного, склонного спорить","надежного и дисциплинированного","тревожного, меня легко расстроить","открытого для нового опыта, сложного","замкнутого, тихого","сочувствующего, сердечного","неорганизованного, беспечного","спокойного, эмоционально устойчивого","обыкновенного, не творческого"],
@@ -749,18 +761,39 @@ function renderSurvey(){
 }
 function showSurveyResult(id,answers){
  const survey=surveys[id];
- const results=scoreSurvey(survey,answers);
+ const name=surveyType(id,scoreSurvey(survey,answers));
  surveyCards.hidden=true;
  surveysPanel.hidden=false;
- const rows=results.map(({name,description,score,min,max})=>
-  '<div class="survey-scale"><strong>'+name+'</strong><span> '+score.toLocaleString("ru-RU")+' из '+max+
-  '</span><meter min="'+min+'" max="'+max+'" value="'+score+'" aria-label="'+name+'"></meter><p class="muted">'+description+'</p></div>'
- ).join("");
- surveysPanel.innerHTML='<h3 id="survey-heading" tabindex="-1">'+survey.title+'</h3><p>Твой профиль по шкалам опросника</p>'+rows+
-  '<p class="hint">Баллы описывают твои ответы по каждой шкале. Результат предназначен для самонаблюдения.</p>'+
+ surveysPanel.innerHTML='<h3 id="survey-heading" tabindex="-1">'+survey.title+'</h3>'+
+  '<div class="survey-result"><p class="muted">Условный результат по ответам</p><h4>'+name+'</h4></div>'+
   '<button class="primary" id="survey-close" type="button">К списку тестов</button>';
  $("survey-close").onclick=closeSurvey;
  $("survey-heading").focus();
+}
+function surveyType(id,results){
+ if(id==="stq"){
+  // App interpretation using response midpoints, not a standardized STQ type.
+  const [, , , socialEndurance,speechTempo, , , , ,confidence,impulsivity,uncertainty]=results;
+  const outgoing=socialEndurance.score+speechTempo.score>=30;
+  const reactive=30-confidence.score+impulsivity.score+uncertainty.score>45;
+  if(outgoing)return reactive?"Холерик":"Сангвиник";
+  return reactive?"Меланхолик":"Флегматик";
+ }
+ // The most pronounced preference relative to the neutral response on the five scales.
+ const labels=[
+  ["Вдумчивый","Общительный"],
+  ["Независимый","Доброжелательный"],
+  ["Гибкий","Организованный"],
+  ["Чуткий","Уравновешенный"],
+  ["Практичный","Открытый новому"]
+ ];
+ let leading=0;
+ for(let i=1;i<results.length;i++){
+  if(Math.abs(results[i].score-4)>Math.abs(results[leading].score-4))leading=i;
+ }
+ const score=results[leading].score;
+ if(score===4)return "Сбалансированный";
+ return labels[leading][score>4?1:0];
 }
 function closeSurvey(){
  surveyProgress=undefined;
@@ -890,6 +923,13 @@ async function loadAccount(session, retry = false){
   for(const row of rows){
    if(row.kind === "entry"){
     const entry = {...row.payload,...row.analysis,id:row.item_id};
+    if(!entry.time && row.created_at){
+     const created = new Date(row.created_at);
+     if(Number.isFinite(created.getTime())){
+      const local = localDateTime(created);
+      if(local.slice(0,10)===entry.date)entry.time=local.slice(11,16);
+     }
+    }
     if(row.follow_up)entry.followUp = row.follow_up;
     entries.push(entry);
    }else if(row.kind === "calendar"){
