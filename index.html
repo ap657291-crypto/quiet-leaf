@@ -124,9 +124,11 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 .account-panel input{display:block;width:100%;margin-top:5px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;font:inherit;color:var(--ink);background:var(--paper)}
 .account-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .account-panel h1{margin-top:0;font-size:clamp(32px,6vw,48px)}
+#account-settings form{max-width:480px}
+#account-settings .primary{margin-top:6px}
 #account-email{overflow-wrap:anywhere}
 </style></head>
-<body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="link" type="button" id="workspace-signout">Выйти</button></nav></div></header>
+<body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="tab" data-view="account-settings">Аккаунт</button><button class="link" type="button" id="workspace-signout">Выйти</button></nav></div></header>
 <main>
 <section class="surface account-panel" id="account-panel" aria-labelledby="account-title">
  <h1 id="account-title">Твой дневник</h1>
@@ -137,8 +139,8 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
    <label>Пароль<input id="account-password" type="password" autocomplete="current-password" required></label>
    <div class="account-buttons">
     <button class="primary" type="submit" value="login">Войти</button>
-    <button class="link" type="submit" value="signup">Создать аккаунт</button>
-    <button class="link" type="submit" value="magic-link" formnovalidate>Получить ссылку для входа</button>
+    <button class="link" type="submit" value="signup">Создать аккаунт с паролем</button>
+    <button class="link" type="submit" value="magic-link" formnovalidate>Войти по ссылке из письма</button>
    </div>
   </fieldset>
  </form>
@@ -155,6 +157,19 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 <section class="surface" id="chart" hidden><div class="chart-head"><h2>График настроения</h2><label>Период <select id="period"><option value="30">30 дней</option><option value="7">7 дней</option><option value="all">Всё время</option></select></label></div><p class="muted">Средняя оценка за день по шкале от 1 до 5. Отметка в календаре задаёт оценку дня. В остальные дни график использует оценки из записей.</p><div id="chart-status" role="status"></div><p id="chart-empty" class="empty" hidden>Здесь появится график после первой записи с оценкой.</p><canvas id="canvas" role="img" aria-label="График настроения по дням"></canvas><ul id="chart-points" class="points" aria-label="Открыть записи за день"></ul><div id="mood-overview" class="mood-overview" hidden></div><button id="print-mood" class="primary" type="button" hidden>Распечатать сводку</button></section>
 <section class="surface" id="calendar" hidden><h2>Календарь настроения</h2><div class="calendar-head"><h3 id="calendar-month"></h3><button class="tab" id="calendar-prev" aria-label="Предыдущий месяц">‹</button><button class="tab" id="calendar-next" aria-label="Следующий месяц">›</button></div><div class="calendar-grid" id="calendar-days"></div><p class="calendar-caption" id="calendar-caption"></p><div class="calendar-actions" id="calendar-actions"></div><p class="hint" id="calendar-status" role="status"></p></section>
 <section class="surface" id="history" hidden><div class="history-head"><h2>История записей</h2><button class="primary" id="history-new" type="button">Новая запись</button></div><div id="history-days"></div></section>
+<section class="surface account-panel" id="account-settings" hidden>
+ <h2>Пароль для входа</h2>
+ <p>Задай пароль для этого аккаунта, чтобы в следующий раз войти по электронной почте и паролю.</p>
+ <form id="set-password-form">
+  <fieldset>
+   <input id="set-password-username" type="email" autocomplete="username" hidden>
+   <label>Новый пароль<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+   <label>Повтори пароль<input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required></label>
+   <button class="primary" type="submit">Сохранить пароль</button>
+  </fieldset>
+ </form>
+ <p id="set-password-status" role="status"></p>
+</section>
 <section class="surface" id="tests" hidden>
  <h2>Психологические опросники</h2>
  <div id="survey-cards">
@@ -252,7 +267,7 @@ function renderCalendar(){
 function show(view,date){
  if(!loaded)return;
  active=view;$("workspace").hidden=false;$("nav").hidden=false;
- for(const id of ["chat","history","calendar","chart","tests"])$(id).hidden=id!==view;
+ for(const id of ["chat","history","calendar","chart","tests","account-settings"])$(id).hidden=id!==view;
  for(const b of document.querySelectorAll(".tab"))b.setAttribute("aria-current",b.dataset.view===view?"page":"false");
  if(view==="chat")renderChat();
  if(view==="history")renderHistory(date);
@@ -776,6 +791,7 @@ const surveyResults = new Map();
 let client, account = null, revision = 0, loaded = false;
 let activeSession, refreshInFlight;
 let authBusy = false, composerBusy = false, calendarBusy = false;
+let offerPassword = false;
 const accountStatus = () => $("account-status");
 
 function lockDiary(){
@@ -801,6 +817,10 @@ function clearDiary(){
  $("note").value = $("rating").value = $("status").textContent = "";
  $("calendar-status").textContent = $("account-email").textContent = "";
  $("account-action-status").textContent = "";
+ $("set-password-form").reset();
+ $("set-password-form").querySelector("fieldset").disabled = false;
+ $("set-password-username").value = "";
+ $("set-password-status").textContent = "";
  $("composer").querySelector('[type="submit"]').disabled = false;
  composerBusy = calendarBusy = false;
 }
@@ -881,7 +901,9 @@ async function loadAccount(session, retry = false){
   loaded = true;
   accountStatus().textContent = "";
   $("account-panel").hidden = true;
-  show("chat");
+  $("set-password-username").value = session.user.email ?? "";
+  show(offerPassword ? "account-settings" : "chat");
+  offerPassword = false;
  }catch{
   if(current !== revision)return;
   $("account-retry").hidden = false;
@@ -927,13 +949,52 @@ async function writeEntry(entry,changes){
 
 function authError(error){
  const messages = {
-  invalid_credentials:"Войти с этим паролем не получилось. Можно получить ссылку для входа по почте.",
+  invalid_credentials:"Войти с этим паролем не получилось. Можно войти по ссылке из письма.",
   email_not_confirmed:"Сначала подтверди email по ссылке из письма.",
   weak_password:"Выбери более надёжный пароль.",
+  same_password:"Этот пароль уже установлен. Можешь использовать его для входа.",
+  reauthentication_needed:"Для смены пароля войди заново по свежей ссылке из письма.",
+  session_missing:"Сеанс входа закончился. Войди снова по ссылке из письма.",
   over_email_send_rate_limit:"Слишком много попыток. Попробуй позже.",
   email_address_not_authorized:"Отправка писем на этот адрес пока не настроена."
  };
  return messages[error?.code] ?? "Не удалось выполнить запрос. Проверь подключение и попробуй ещё раз.";
+}
+
+function setupPasswordForm(){
+ const form=$("set-password-form");
+ const fields=form.querySelector("fieldset"), status=$("set-password-status");
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!loaded || fields.disabled)return;
+  const password=$("new-password").value;
+  if(password.length<8){status.textContent="Придумай пароль из 8 или более символов.";return;}
+  if(password!==$("confirm-password").value){status.textContent="Пароли не совпадают.";return;}
+  const owner=account, current=revision;
+  fields.disabled=true;
+  status.textContent="Сохраняем пароль…";
+  try{
+   const cached=await sessionFor(owner,current);
+   if(!cached || revision!==current)throw {code:"session_missing"};
+   const {data,error}=await client.auth.getSession();
+   if(error)throw error;
+   if(revision!==current || (data.session && data.session.user.id!==owner))throw {code:"session_missing"};
+   if(!data.session){
+    const restored=await client.auth.setSession({access_token:cached.access_token,refresh_token:cached.refresh_token});
+    if(restored.error)throw restored.error;
+    if(restored.data.session?.user.id!==owner || revision!==current)throw {code:"session_missing"};
+   }
+   const updated=await client.auth.updateUser({password});
+   if(updated.error)throw updated.error;
+   if(revision!==current)return;
+   $("new-password").value=$("confirm-password").value="";
+   status.textContent="Пароль сохранён. Теперь можно войти по почте и паролю.";
+  }catch(error){
+   if(revision===current)status.textContent=authError(error);
+  }finally{
+   if(revision===current)fields.disabled=false;
+  }
+ };
 }
 
 function setupAccount(){
@@ -945,7 +1006,9 @@ function setupAccount(){
   accountStatus().textContent = "Вход пока недоступен. Для работы сайта нужно подключение к Supabase.";
   return;
  }
+ offerPassword = new URLSearchParams(globalThis.location?.hash.slice(1)??"").get("type")==="magiclink";
  client = globalThis.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ setupPasswordForm();
  client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>void loadAccount(session),0);});
  form.querySelector("fieldset").disabled = false;
  accountStatus().textContent = "";
