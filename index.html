@@ -91,6 +91,9 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 #survey-panel progress {width:100%;height:12px;accent-color:var(--olive)}
 .entry-time {display:block;font-size:.81rem;color:var(--muted);margin-top:5px;text-align:right}
 .bubble .entry-time {margin-bottom:0}
+.mood-support{border-radius:16px;background:var(--sage-soft);padding:12px 16px}
+.history-rating{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.history-rating select{width:auto;max-width:100%;padding:6px 12px}
 #survey-close {margin-top:16px}
 .day-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.875rem}
 .day-divider::before,.day-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
@@ -124,6 +127,8 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 .account-panel label{display:block;margin:12px 0}
 .account-panel input{display:block;width:100%;margin-top:5px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;font:inherit;color:var(--ink);background:var(--paper)}
 .account-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.auth-modes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 20px}
+.auth-modes .tab[aria-pressed=true]{background:var(--sage-soft);font-weight:650}
 .account-panel h1{margin-top:0;font-size:clamp(32px,6vw,48px)}
 #account-settings form{max-width:480px}
 #account-settings .primary{margin-top:6px}
@@ -137,21 +142,25 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 <body><header><div><div class="brand"><span class="mark" aria-hidden="true"></span>Тихий лист</div><nav id="nav" hidden aria-label="Разделы дневника"><button class="tab" data-view="chat">Дневник</button><button class="tab" data-view="history">История</button><button class="tab" data-view="calendar">Календарь</button><button class="tab" data-view="chart">График настроения</button><button class="tab" data-view="tests">Тесты</button><button class="tab" data-view="account-settings">Аккаунт</button></nav></div></header>
 <main>
 <section class="surface account-panel" id="account-panel" aria-labelledby="account-title">
- <h1 id="account-title">Твой дневник</h1>
- <p>Войди или создай аккаунт, чтобы открыть свой дневник на любом устройстве.</p>
+ <h1 id="account-title">Тихий лист</h1>
  <form id="account-form">
   <fieldset disabled>
+   <div class="auth-modes" role="group" aria-label="Доступ к аккаунту">
+    <button class="tab" id="auth-login" type="button" aria-pressed="true">Войти</button>
+    <button class="tab" id="auth-signup" type="button" aria-pressed="false">Создать аккаунт</button>
+   </div>
+   <p class="hint" id="signup-instructions" hidden>Подтверди почту по ссылке из письма. Пароль можно задать после входа.</p>
    <label>Электронная почта<input id="account-address" type="email" autocomplete="email" required></label>
-   <label>Пароль<input id="account-password" type="password" autocomplete="current-password" required></label>
+   <label id="login-password-label">Пароль<input id="account-password" type="password" autocomplete="current-password" required></label>
    <div class="account-buttons">
-    <button class="primary" type="submit" value="login">Войти</button>
-    <button class="link" type="submit" value="signup">Создать аккаунт с паролем</button>
-    <button class="link" type="submit" value="magic-link" formnovalidate>Войти по ссылке из письма</button>
+    <button class="primary" id="auth-submit" type="submit" value="login">Войти в аккаунт</button>
+    <button class="link" id="auth-email-link" type="submit" value="magic-link" formnovalidate>Войти по ссылке из письма</button>
    </div>
   </fieldset>
  </form>
  <p id="account-email"></p>
  <p id="account-status" role="status">Подключаем вход…</p>
+ <button class="link" type="button" id="auth-reload" hidden>Обновить страницу</button>
  <button class="primary" type="button" id="account-retry" hidden>Повторить загрузку</button>
  <button class="link" type="button" id="account-signout" hidden>Выйти</button>
 </section>
@@ -159,9 +168,11 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 <div id="workspace" class="workspace" hidden>
 <aside class="sidebar"><div class="result-icon" aria-hidden="true">✳</div><h3>Твой дневник</h3><p class="muted">Здесь можно сохранить то, чем хочется поделиться.</p></aside>
 <section class="surface" id="chat"><h2>Дневник</h2><div class="inbox" id="messages" role="log" aria-label="Диалог дневника"></div>
-<form class="composer" id="composer"><label for="note">Новая запись</label><textarea id="note" required maxlength="10000" placeholder="Что произошло и как ты себя чувствовала?"></textarea><div class="compose-row"><label for="rating">Твоя оценка настроения<select id="rating"><option value="">Оценить по тексту</option><option value="1">1 · Очень тяжело</option><option value="2">2 · Тяжело</option><option value="3">3 · Ровно</option><option value="4">4 · Хорошо</option><option value="5">5 · Отлично</option></select></label><button class="primary" type="submit">Отправить</button></div><p id="status" role="status"></p></form></section>
+<form class="composer" id="composer"><label for="note">Новая запись</label><textarea id="note" required maxlength="10000" placeholder="Что произошло и как ты себя чувствовала?"></textarea><div class="compose-row"><label for="rating">Твоя оценка настроения<select id="rating" aria-describedby="rating-hint"><option value="">Оценить по тексту</option><option value="1">1 · Очень тяжело</option><option value="2">2 · Тяжело</option><option value="3">3 · Ровно</option><option value="4">4 · Хорошо</option><option value="5">5 · Отлично</option></select></label><button class="primary" type="submit">Отправить</button></div>
+<p class="hint" id="rating-hint">Оценка по тексту приблизительна. Свою оценку можно поставить сейчас или изменить в «Истории».</p>
+<p class="mood-support" id="note-support" role="status" hidden></p><p id="status" role="status"></p></form></section>
 <section class="surface" id="chart" hidden><div class="chart-head"><h2>График настроения</h2><label>Период <select id="period"><option value="30">30 дней</option><option value="7">7 дней</option><option value="all">Всё время</option></select></label></div><p class="muted">Средняя оценка за день по шкале от 1 до 5. Отметка в календаре задаёт оценку дня. В остальные дни график использует оценки из записей.</p><div id="chart-status" role="status"></div><p id="chart-empty" class="empty" hidden>Здесь появится график после первой записи с оценкой.</p><canvas id="canvas" role="img" aria-label="График настроения по дням"></canvas><ul id="chart-points" class="points" aria-label="Открыть записи за день"></ul><div id="mood-overview" class="mood-overview" hidden></div><button id="print-mood" class="primary" type="button" hidden>Распечатать сводку</button></section>
-<section class="surface" id="calendar" hidden><h2>Календарь настроения</h2><div class="calendar-head"><h3 id="calendar-month"></h3><button class="tab" id="calendar-prev" aria-label="Предыдущий месяц">‹</button><button class="tab" id="calendar-next" aria-label="Следующий месяц">›</button></div><div class="calendar-grid" id="calendar-days"></div><p class="calendar-caption" id="calendar-caption"></p><div class="calendar-actions" id="calendar-actions"></div><p class="hint" id="calendar-status" role="status"></p></section>
+<section class="surface" id="calendar" hidden><h2>Календарь настроения</h2><div class="calendar-head"><h3 id="calendar-month"></h3><button class="tab" id="calendar-prev" aria-label="Предыдущий месяц">‹</button><button class="tab" id="calendar-next" aria-label="Следующий месяц">›</button></div><div class="calendar-grid" id="calendar-days"></div><p class="calendar-caption" id="calendar-caption"></p><div class="calendar-actions" id="calendar-actions"></div><p class="mood-support" id="calendar-support" role="status" hidden></p><p class="hint" id="calendar-status" role="status"></p></section>
 <section class="surface" id="history" hidden><div class="history-head"><h2>История записей</h2><button class="primary" id="history-new" type="button">Новая запись</button></div><div id="history-days"></div></section>
 <section class="surface account-panel" id="account-settings" aria-labelledby="account-settings-title" hidden>
  <h2 id="account-settings-title">Аккаунт</h2>
@@ -207,10 +218,10 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
   <p>Для входа нужен аккаунт. Email, записи, отметки настроения и ответы на опросы хранятся в Supabase, чтобы дневник открывался на разных устройствах.</p>
   <p>При первом анализе браузер скачивает файлы модели из интернета. Текст записи обрабатывается на устройстве. Текущая версия использует готовую модель без дообучения на записях.</p>
   <p>Распечатанная сводка содержит даты, оценки и их источники. Тексты записей и ответы на опросы остаются в дневнике.</p>
-  <p>На общем устройстве выходи из аккаунта после работы с дневником. Записи из локальной версии остаются в том браузере, где были сделаны.</p>
+  <p>На общем устройстве выходи из аккаунта после работы с дневником.</p>
  </details>
 </footer><section id="print-summary" aria-label="Сводка настроения для печати"></section>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script async id="supabase-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -276,6 +287,7 @@ function renderCalendar(){
   };actions.append(button);
  });
  $("calendar-status").textContent="";
+ setMoodSupport($("calendar-support"),calendarRatings[selectedDate]);
 }
 function show(view,date){
  if(!loaded)return;
@@ -319,12 +331,59 @@ function renderHistory(selectedDay){
    note.className="history-entry";note.textContent=entry.text;
    appendEntryTime(note,entry);
    card.append(note);
+   card.append(entryRatingControl(entry));
   }
   list.append(card);
   if(date===selectedDay){title.focus();card.scrollIntoView({block:"nearest"});}
  }
 }
 $("history-new").onclick=()=>{show("chat");$("note").focus();};
+function setMoodSupport(element,score){
+ const show=Number(score)===1;
+ element.hidden=!show;
+ element.textContent=show
+  ?"Если тебе сейчас очень тяжело, можно обратиться к близкому человеку или специалисту. При непосредственной опасности позвони в местную экстренную службу. Анализ по тексту не заменяет помощь специалиста."
+  :"";
+}
+function updateMoodSupport(){
+ setMoodSupport($("note-support"),$("rating").value);
+}
+$("rating").onchange=updateMoodSupport;
+function entryRatingControl(entry){
+ const row=document.createElement("div"), label=document.createElement("label");
+ const select=document.createElement("select"), status=document.createElement("small");
+ const support=document.createElement("p");
+ row.className="history-rating";
+ label.textContent="Оценка записи";
+ select.setAttribute("aria-label","Оценка записи");
+ status.setAttribute("role","status");
+ support.className="mood-support";
+ support.setAttribute("role","status");
+ const options=["По тексту",...moods.map(([,name],index)=>(index+1)+" · "+name)];
+ options.forEach((name,index)=>{
+  const option=document.createElement("option");
+  option.value=index?String(index):"";
+  option.textContent=name;
+  select.append(option);
+ });
+ select.value=entry.mood?String(entry.mood):"";
+ support.hidden=true;
+ select.onchange=async()=>{
+  const mood=Number(select.value)||null;
+  select.disabled=true;
+  const saved=await writeEntry(entry,{mood});
+  select.disabled=false;
+  if(!saved)select.value=entry.mood?String(entry.mood):"";
+  status.textContent=saved?"Оценка сохранена.":"Не удалось сохранить оценку. Попробуй ещё раз.";
+  if(saved){
+   setMoodSupport(support,mood);
+   if(active==="chart")renderChart();
+  }
+ };
+ label.append(select);
+ row.append(label,status,support);
+ return row;
+}
 function message(text,kind){
  const div=document.createElement("div");div.className="bubble "+kind;
  div.append(document.createTextNode(text));$("messages").append(div);
@@ -494,7 +553,7 @@ $("composer").onsubmit=async event=>{
  if(current!==revision)return;
  composerBusy=false;send.disabled=false;
  if(!saved){status.textContent="Не удалось сохранить запись. Текст остался в поле.";return;}
- if(note.value.trim()===value){note.value="";$("rating").value="";}
+ if(note.value.trim()===value){note.value="";$("rating").value="";updateMoodSupport();}
  status.textContent="Запись сохранена.";
  if(active==="chat")renderChat();
  if(active==="history")renderHistory();
@@ -859,6 +918,7 @@ function clearDiary(){
  $("print-mood").onclick = null;
  $("canvas").width = $("canvas").width;
  $("note").value = $("rating").value = $("status").textContent = "";
+ updateMoodSupport();
  $("calendar-status").textContent = $("account-email").textContent = "";
  renderAccountDetails();
  $("account-action-status").textContent = "";
@@ -997,7 +1057,11 @@ async function writeEntry(entry,changes){
  const owner = account, current = revision;
  try{
   if(changes){
-   const patch = "followUp" in changes ? {follow_up:changes.followUp} : {analysis:changes};
+   let patch;
+   if("mood" in changes){
+    const {followUp,...payload}=entry;
+    patch={payload:{...payload,...changes}};
+   }else patch="followUp" in changes ? {follow_up:changes.followUp} : {analysis:changes};
    const result = await accountRequest(owner,current,()=>client.from(table).update(patch).eq("user_id",owner)
     .eq("kind","entry").eq("item_id",entry.id).select("item_id").single());
    showSaveIssue(result,current);
@@ -1063,21 +1127,61 @@ function setupPasswordForm(){
  };
 }
 
-function setupAccount(){
- lockDiary();
- const form = $("account-form");
- if(!globalThis.supabase || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL)
-  || !SUPABASE_KEY.startsWith("sb_publishable_")){
-  form.querySelector("fieldset").disabled = true;
-  accountStatus().textContent = "Вход пока недоступен. Для работы сайта нужно подключение к Supabase.";
-  return;
+function startAccount(){
+ const sdk=$("supabase-sdk"), reload=$("auth-reload");
+ const unavailable=()=>{
+  accountStatus().textContent="Не удалось подключить вход. Обнови страницу и попробуй снова.";
+  reload.hidden=false;
+ };
+ reload.onclick=()=>globalThis.location.reload();
+ const timer=setTimeout(unavailable,10000);
+ const ready=()=>{
+  clearTimeout(timer);
+  if(!globalThis.supabase || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL)
+   || !SUPABASE_KEY.startsWith("sb_publishable_"))return unavailable();
+  try{setupAccount(unavailable);}
+  catch{unavailable();}
+ };
+ if(globalThis.supabase)ready();
+ else {
+  sdk.addEventListener("load",ready,{once:true});
+  sdk.addEventListener("error",()=>{clearTimeout(timer);unavailable();},{once:true});
  }
- offerPassword = new URLSearchParams(globalThis.location?.hash.slice(1)??"").get("type")==="magiclink";
+}
+
+function setupAccount(unavailable){
+ lockDiary();
+ const form=$("account-form"), fields=form.querySelector("fieldset");
+ const params=new URLSearchParams(globalThis.location?.hash.slice(1)??"");
+ offerPassword=["magiclink","signup"].includes(params.get("type"));
  client = globalThis.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
  setupPasswordForm();
- client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>void loadAccount(session),0);});
- form.querySelector("fieldset").disabled = false;
- accountStatus().textContent = "";
+ const timer=setTimeout(unavailable,10000);
+ client.auth.onAuthStateChange((event,session)=>{
+  if(event==="INITIAL_SESSION"){
+   clearTimeout(timer);
+   fields.disabled=false;
+   $("auth-reload").hidden=true;
+   accountStatus().textContent=params.has("error")?"Ссылка для входа устарела или уже использована. Запроси новую.":"";
+  }
+  setTimeout(()=>void loadAccount(session),0);
+ });
+ const chooseMode=registering=>{
+  if(authBusy)return;
+  $("auth-login").setAttribute("aria-pressed",String(!registering));
+  $("auth-signup").setAttribute("aria-pressed",String(registering));
+  $("signup-instructions").hidden=!registering;
+  $("login-password-label").hidden=registering;
+  $("account-password").required=!registering;
+  $("account-password").value="";
+  $("auth-email-link").hidden=registering;
+  const submit=$("auth-submit");
+  submit.value=registering?"signup":"login";
+  submit.textContent=registering?"Получить ссылку для регистрации":"Войти в аккаунт";
+  accountStatus().textContent="";
+ };
+ $("auth-login").onclick=()=>chooseMode(false);
+ $("auth-signup").onclick=()=>chooseMode(true);
  form.onsubmit = async event=>{
   event.preventDefault();
   if(authBusy || account)return;
@@ -1085,30 +1189,24 @@ function setupAccount(){
   if(!emailField.reportValidity())return;
   const email = emailField.value.trim();
   const password = $("account-password").value;
-  const registering = event.submitter?.value === "signup";
-  const emailLink = event.submitter?.value === "magic-link";
-  if(registering && password.length < 8){
-   accountStatus().textContent = "Для регистрации придумай пароль из 8 или более символов.";
-   return;
-  }
+  const mode=event.submitter?.value || $("auth-submit").value;
+  const registering=mode==="signup", emailLink=registering||mode==="magic-link";
   authBusy = true;
-  const fields = form.querySelector("fieldset");
   fields.disabled = true;
-  accountStatus().textContent = emailLink ? "Отправляем ссылку…" : registering ? "Создаём аккаунт…" : "Входим…";
+  accountStatus().textContent = emailLink ? "Отправляем ссылку…" : "Входим…";
   try{
    let result;
    if(emailLink){
-    result = await client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:ACCOUNT_RETURN_URL}});
-   }else if(registering){
-    result = await client.auth.signUp({email,password,options:{emailRedirectTo:ACCOUNT_RETURN_URL}});
+    result = await client.auth.signInWithOtp({email,options:{shouldCreateUser:registering,emailRedirectTo:ACCOUNT_RETURN_URL}});
    }else{
     result = await client.auth.signInWithPassword({email,password});
    }
-   const {data,error} = result;
+   const {error} = result;
    if(error)throw error;
    $("account-password").value = "";
-   if(emailLink)accountStatus().textContent = "Ссылка для входа отправлена. Проверь почту и папку «Спам».";
-   else if(!data.session)accountStatus().textContent = "Если регистрация прошла, на почту придёт ссылка для подтверждения. Затем можно войти.";
+   if(emailLink)accountStatus().textContent = registering
+    ? "Проверь почту и папку «Спам». Перейди по ссылке из письма, затем задай пароль в разделе «Аккаунт»."
+    : "Ссылка для входа отправлена. Проверь почту и папку «Спам».";
   }catch(error){accountStatus().textContent = authError(error);}
   finally{authBusy = false;fields.disabled = false;}
  };
@@ -1127,13 +1225,14 @@ function setupAccount(){
    if(error)throw error;
    await loadAccount(null);
    form.reset();
+   chooseMode(false);
   }catch(error){$("account-action-status").textContent = authError(error);}
   finally{button.disabled = false;}
  };
  $("account-signout").onclick = $("workspace-signout").onclick = signout;
 }
 
-setupAccount();
+startAccount();
 </script></body></html>
 
 
