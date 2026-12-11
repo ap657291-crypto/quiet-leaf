@@ -168,7 +168,7 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
 <div id="workspace" class="workspace" hidden>
 <aside class="sidebar"><div class="result-icon" aria-hidden="true">✳</div><h3>Твой дневник</h3><p class="muted">Здесь можно сохранить то, чем хочется поделиться.</p></aside>
 <section class="surface" id="chat"><h2>Дневник</h2><div class="inbox" id="messages" role="log" aria-label="Диалог дневника"></div>
-<form class="composer" id="composer"><label for="note">Новая запись</label><textarea id="note" required maxlength="10000" placeholder="Что произошло и как ты себя чувствовала?"></textarea><div class="compose-row"><label for="rating">Твоя оценка настроения<select id="rating" aria-describedby="rating-hint"><option value="">Оценить по тексту</option><option value="1">1 · Очень тяжело</option><option value="2">2 · Тяжело</option><option value="3">3 · Ровно</option><option value="4">4 · Хорошо</option><option value="5">5 · Отлично</option></select></label><button class="primary" type="submit">Отправить</button></div>
+<form class="composer" id="composer"><label for="note">Новая запись</label><textarea id="note" required maxlength="10000" placeholder="Что произошло и как ты себя чувствуешь?"></textarea><div class="compose-row"><label for="rating">Твоя оценка настроения<select id="rating" aria-describedby="rating-hint"><option value="">Оценить по тексту</option><option value="1">1 · Очень тяжело</option><option value="2">2 · Тяжело</option><option value="3">3 · Ровно</option><option value="4">4 · Хорошо</option><option value="5">5 · Отлично</option></select></label><button class="primary" type="submit">Отправить</button></div>
 <p class="hint" id="rating-hint">Оценка по тексту приблизительна. Свою оценку можно поставить сейчас или изменить в «Истории».</p>
 <p class="mood-support" id="note-support" role="status" hidden></p><p id="status" role="status"></p></form></section>
 <section class="surface" id="chart" hidden><div class="chart-head"><h2>График настроения</h2><label>Период <select id="period"><option value="30">30 дней</option><option value="7">7 дней</option><option value="all">Всё время</option></select></label></div><p class="muted">Средняя оценка за день по шкале от 1 до 5. Отметка в календаре задаёт оценку дня. В остальные дни график использует оценки из записей.</p><div id="chart-status" role="status"></div><p id="chart-empty" class="empty" hidden>Здесь появится график после первой записи с оценкой.</p><canvas id="canvas" role="img" aria-label="График настроения по дням"></canvas><ul id="chart-points" class="points" aria-label="Открыть записи за день"></ul><div id="mood-overview" class="mood-overview" hidden></div><button id="print-mood" class="primary" type="button" hidden>Распечатать сводку</button></section>
@@ -200,13 +200,13 @@ textarea,select {background:var(--paper);border-color:#9bb0b2;border-radius:16px
   <h3>Темперамент</h3>
   <p class="hint">Автор опросника — И. Трофимова.</p>
   <div class="test-actions"><button class="primary" id="start-stq">Начать опрос</button><button class="link" id="review-stq" hidden>Открыть результат</button></div>
-  <!-- STQ-77Ru: И. Трофимова на основе модели В. Русалова. © Psychological Services 4018, 2007. Для личного и исследовательского использования. -->
+  <p class="hint">На основе модели В. Русалова. © Psychological Services 4018, 2007. Для личного и исследовательского использования. Название темперамента — условная интерпретация приложения.</p>
  </article>
  <article>
   <h3>Тип личности</h3>
   <p class="hint">Авторы опросника — С. Гослинг, П. Рентфру и У. Свонн.</p>
   <div class="test-actions"><button class="primary" id="start-tipi">Начать опрос</button><button class="link" id="review-tipi" hidden>Открыть результат</button></div>
-  <!-- TIPI-RU: С. Гослинг, П. Рентфру и У. Свонн. © авторы русской адаптации (2016), CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/. Формулировки сохранены. Приложение добавляет условную интерпретацию. -->
+  <p class="hint">Русская адаптация — А. Сергеева, Б. Кириллов и А. Джумагулова (2016). © авторы адаптации, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY‑NC 4.0</a>. Формулировки сохранены. Название типа — условная интерпретация приложения.</p>
  </article>
  </div>
  <div id="survey-panel" hidden></div>
@@ -487,17 +487,25 @@ function renderChat(){
 const emotionMap={
  joy:["радость",4],happiness:["радость",4],enthusiasm:["воодушевление",5],sadness:["грусть",2],anger:["злость",2],fear:["страх",2],disgust:["отвращение",2],guilt:["вина",2],shame:["стыд",2],surprise:["удивление",3],neutral:["нейтральный тон",3],no_emotion:["нейтральный тон",3]
 };
+async function withAnalysisTimeout(work,milliseconds){
+ let timer;
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(new Error("Время ожидания истекло")),milliseconds);
+ });
+ try{return await Promise.race([work,deadline]);}
+ finally{clearTimeout(timer);}
+}
 async function classify(text){
  if(!pipelinePromise){
-  const loading=import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1").then(({env,pipeline})=>{
+  const loading=withAnalysisTimeout(import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1").then(({env,pipeline})=>{
    env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
    const model="ttempaa/rubert-tiny2-russian-emotion-detection-ONNX"; return pipeline("text-classification",model,{device:"wasm",dtype:"q8"}).catch(()=>pipeline("text-classification",model,{device:"wasm",dtype:"fp32"}));
-  });
+  }),120000);
   pipelinePromise=loading;
   loading.catch(()=>{if(pipelinePromise===loading)pipelinePromise=undefined;});
  }
  const run=await pipelinePromise;
- const [result]=await run(text,{top_k:1,truncation:true});
+ const [result]=await withAnalysisTimeout(run(text,{top_k:1,truncation:true}),20000);
  const match=emotionMap[result.label.toLowerCase().replaceAll(" ","_")];
  if(!match)throw Error("Неизвестная метка модели");
  return match;
@@ -507,20 +515,13 @@ async function analyzeEntry(entry){
  const current=revision;
  pending.add(entry);
  if(active==="chart")renderChart();
- let timer,changes;
+ let changes;
  try{
-  const analysis=classify(entry.text);
-  const loading=pipelinePromise;
-  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
-   if(pipelinePromise===loading)pipelinePromise=undefined;
-   reject(Error("Время ожидания истекло"));
-  },20000);});
-  const [,score]=await Promise.race([analysis,deadline]);
+  const [,score]=await classify(entry.text);
   changes={modelMood:score,analysisFailed:false};
  }catch{
   changes={analysisFailed:true};
  }finally{
-  clearTimeout(timer);
   pending.delete(entry);
   if(current===revision){
    const saved=await writeEntry(entry,changes);
@@ -1086,7 +1087,11 @@ function authError(error){
   reauthentication_needed:"Для смены пароля войди заново по свежей ссылке из письма.",
   session_missing:"Сеанс входа закончился. Войди снова по ссылке из письма.",
   over_email_send_rate_limit:"Слишком много попыток. Попробуй позже.",
-  email_address_not_authorized:"Отправка писем на этот адрес пока не настроена."
+  email_address_not_authorized:"Отправка писем на этот адрес пока не настроена.",
+  email_address_invalid:"Проверь адрес электронной почты.",
+  over_request_rate_limit:"Слишком много попыток. Попробуй позже.",
+  otp_disabled:"Отправка ссылок сейчас недоступна. Попробуй позже.",
+  signup_disabled:"Регистрация сейчас недоступна. Попробуй позже."
  };
  return messages[error?.code] ?? "Не удалось выполнить запрос. Проверь подключение и попробуй ещё раз.";
 }
@@ -1202,11 +1207,13 @@ function setupAccount(unavailable){
     result = await client.auth.signInWithPassword({email,password});
    }
    const {error} = result;
-   if(error)throw error;
+   const hiddenAccountStatus=mode==="magic-link" &&
+    ["otp_disabled","user_not_found","signup_disabled"].includes(error?.code);
+   if(error&&!hiddenAccountStatus)throw error;
    $("account-password").value = "";
    if(emailLink)accountStatus().textContent = registering
     ? "Проверь почту и папку «Спам». Перейди по ссылке из письма, затем задай пароль в разделе «Аккаунт»."
-    : "Ссылка для входа отправлена. Проверь почту и папку «Спам».";
+    : "Если для этого адреса доступен вход, придёт ссылка. Проверь почту и папку «Спам».";
   }catch(error){accountStatus().textContent = authError(error);}
   finally{authBusy = false;fields.disabled = false;}
  };

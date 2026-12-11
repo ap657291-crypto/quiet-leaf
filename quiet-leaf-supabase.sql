@@ -18,3 +18,22 @@ create policy "Own diary only" on public.quiet_leaf_items
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- Ограничения для записей, отметок календаря и результатов опросников.
+begin;
+set local lock_timeout = '5s';
+alter table public.quiet_leaf_items drop constraint if exists quiet_leaf_items_limits;
+alter table public.quiet_leaf_items add constraint quiet_leaf_items_limits check (
+  char_length(item_id) between 1 and 64
+  and octet_length(payload::text) <= 65536
+  and (analysis is null or octet_length(analysis::text) <= 8192)
+  and (follow_up is null or char_length(follow_up) <= 500)
+  and (kind <> 'calendar' or item_id ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+  and (kind <> 'entry' or coalesce(
+    jsonb_typeof(payload->'text') = 'string' and char_length(payload->>'text') between 1 and 10000,
+    false
+  ))
+) not valid;
+commit;
+
+alter table public.quiet_leaf_items validate constraint quiet_leaf_items_limits;
